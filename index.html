@@ -1,0 +1,2223 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>TAVIMSA — Bitácora y Control de Taller</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'], mono: ['JetBrains Mono', 'ui-monospace', 'monospace'] },
+          colors: { industrial: { bg: '#090b0f', panel: '#0d1117', card: '#161b22', border: '#262f3d' } }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-database-compat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    html, body { background-color: #090b0f; color: #e2e8f0; font-family: 'Inter', system-ui, sans-serif; overflow-x: hidden; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0d1117; }
+    ::-webkit-scrollbar-thumb { background: #262f3d; border-radius: 9999px; }
+    .letter-sheet-preview { aspect-ratio: 8.5 / 11; background: #ffffff; color: #0f172a; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75); }
+    #print-sheet-container { display: none; }
+    @media print {
+      @page { size: letter portrait; margin: 8mm; }
+      html, body { background: #ffffff !important; color: #000000 !important; margin: 0 !important; padding: 0 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      body > *:not(#print-sheet-container) { display: none !important; }
+      #print-sheet-container { display: block !important; width: 100% !important; background: #ffffff !important; }
+      .print-letter-page { width: 199.9mm; height: 263.4mm; display: grid; gap: 4mm; box-sizing: border-box; page-break-after: always; break-after: page; background: #ffffff; }
+      .print-letter-page:last-child { page-break-after: auto; break-after: auto; }
+      .print-tag-card { border: 1.5pt dashed #64748b; border-radius: 3mm; overflow: hidden; display: flex; flex-direction: column; background: #ffffff; box-sizing: border-box; page-break-inside: avoid; break-inside: avoid; }
+    }
+    body.tv-fullscreen-active #main-navbar { display: none !important; }
+    body.tv-fullscreen-active #app-main { max-width: 100% !important; padding: 1rem !important; }
+    @keyframes softPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
+    .animate-soft-pulse { animation: softPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    #qr-reader video { width: 100% !important; border-radius: 0.75rem; object-fit: cover; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#090b0f] text-slate-200 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- 1. LOGIN -->
+  <section id="login-view" class="min-h-screen flex items-center justify-center p-4 bg-[#090b0f] relative overflow-hidden">
+    <div class="pointer-events-none absolute inset-0 opacity-15" style="background-image: radial-gradient(#334155 1px, transparent 1px); background-size: 28px 28px;"></div>
+    <div class="relative w-full max-w-md bg-[#0d1117] border border-[#262f3d] rounded-2xl shadow-2xl p-8">
+      <div class="flex flex-col items-center text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-4 text-emerald-400">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        </div>
+        <h1 class="text-3xl font-extrabold tracking-widest text-white">TAVIMSA</h1>
+        <p class="text-xs uppercase tracking-[0.2em] text-slate-400 mt-1.5">Bitácora de Actividades y Control de Taller</p>
+        <div id="login-cloud-status" class="mt-3 text-[11px] px-3 py-1 rounded-full border bg-slate-800/80 border-slate-700 text-slate-300">Conectando nube...</div>
+        <div id="login-cloud-detail" class="hidden mt-3 w-full text-left text-xs rounded-xl bg-red-500/10 border border-red-500/30 text-red-200 p-3 space-y-2">
+          <div id="login-cloud-detail-text" class="break-words"></div>
+          <button id="btn-retry-cloud" type="button" class="px-3 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white text-[11px] font-semibold transition">Reintentar conexión Firebase</button>
+        </div>
+      </div>
+      <form id="login-form" class="space-y-5" autocomplete="off">
+        <div>
+          <label for="login-username" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Usuario</label>
+          <input id="login-username" type="text" required placeholder="Ingresa tu usuario" class="w-full px-4 py-3 rounded-xl bg-[#161b22] border border-[#262f3d] text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label for="login-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Contraseña</label>
+          <div class="relative">
+            <input id="login-password" type="password" required placeholder="••••••••" class="w-full px-4 py-3 pr-11 rounded-xl bg-[#161b22] border border-[#262f3d] text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+            <button type="button" id="toggle-login-pass" aria-label="Mostrar contraseña" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-1">👁</button>
+          </div>
+        </div>
+        <div id="login-error" class="hidden rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-sm px-4 py-3"></div>
+        <button type="submit" class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold tracking-wide shadow-lg transition">Iniciar Sesión →</button>
+      </form>
+      <div class="mt-6 pt-5 border-t border-[#262f3d] text-center text-[11px] text-slate-500">TAVIMSA · Control de Reparación de Motores Eléctricos</div>
+    </div>
+  </section>
+
+  <!-- 2. APP SHELL -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+    <header id="main-navbar" class="sticky top-0 z-30 bg-[#0d1117]/95 backdrop-blur border-b border-[#262f3d]">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold">T</div>
+          <div>
+            <div class="text-lg font-extrabold tracking-widest text-white leading-none">TAVIMSA</div>
+            <div class="text-[10px] text-slate-400 uppercase tracking-wider mt-0.5 hidden sm:block">Bitácora de Taller</div>
+          </div>
+        </div>
+        <nav id="nav-tabs" class="flex items-center gap-1 overflow-x-auto py-1"></nav>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div id="cloud-status-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold bg-slate-800 border-slate-700 text-slate-300">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span><span>Local</span>
+          </div>
+          <div id="user-badge" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#161b22] border border-[#262f3d]">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <div class="leading-tight">
+              <div id="user-badge-name" class="text-xs font-semibold text-white"></div>
+              <div id="user-badge-role" class="text-[10px] text-slate-400"></div>
+            </div>
+          </div>
+          <button id="btn-logout" class="px-3 py-2 rounded-xl bg-[#161b22] hover:bg-red-500/15 border border-[#262f3d] hover:border-red-500/40 text-slate-300 hover:text-red-300 text-xs font-semibold transition">Salir</button>
+        </div>
+      </div>
+    </header>
+
+    <button id="btn-exit-tv-fullscreen" class="hidden fixed top-4 right-4 z-50 px-3.5 py-2 rounded-xl bg-[#161b22]/90 hover:bg-slate-800 border border-slate-600 text-xs font-semibold text-white shadow-xl">✕ Salir Modo TV</button>
+
+    <main id="app-main" class="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-6">
+
+      <!-- MODULE A: PANTALLA TV -->
+      <section id="view-tv" class="hidden space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#0d1117] border border-[#262f3d] rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center gap-4">
+            <div class="w-3 h-12 rounded-full bg-emerald-500"></div>
+            <div>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">TAVIMSA · Tablero Andon en Vivo</h2>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold uppercase">Solo Visual</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Seguimiento en tiempo real de motores eléctricos activos (14 etapas)</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="bg-[#161b22] border border-[#262f3d] rounded-xl px-4 py-2 text-right">
+              <div id="tv-clock-time" class="font-mono text-2xl sm:text-3xl font-bold text-white leading-none">--:--:--</div>
+              <div id="tv-clock-date" class="text-[11px] text-slate-400 capitalize mt-1">Cargando fecha...</div>
+            </div>
+            <button id="btn-tv-fullscreen" class="px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold transition">Modo TV Pantalla Completa</button>
+          </div>
+        </div>
+        <div id="tv-kpis" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4"></div>
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#0d1117] border border-[#262f3d] text-xs text-slate-300">
+          <div class="flex flex-wrap items-center gap-4">
+            <span class="font-semibold text-slate-400 uppercase text-[11px]">Semáforo:</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-600 inline-block"></span> Pendiente</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> En Proceso</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Detenido / Espera</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Finalizado</span>
+          </div>
+          <div class="text-[11px] text-slate-500">Actualización automática entre pantallas</div>
+        </div>
+        <div id="tv-priority-boards" class="space-y-6"></div>
+      </section>
+
+      <!-- MODULE B: ESCÁNER QR -->
+      <section id="view-scanner" class="hidden space-y-6 max-w-5xl mx-auto">
+        <div id="scanner-home" class="space-y-6">
+          <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5 sm:p-6">
+            <div class="mb-5">
+              <h2 id="scanner-module-title" class="text-xl font-bold text-white">Escáner QR</h2>
+              <p id="scanner-module-sub" class="text-xs sm:text-sm text-slate-400 mt-1">Escanea el marbete QR físico del motor o captura su folio.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="bg-[#161b22] border border-[#262f3d] rounded-2xl p-4 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Cámara en Vivo</span>
+                    <span id="camera-status-pill" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">Inactiva</span>
+                  </div>
+                  <div id="qr-camera-select-wrap" class="hidden mb-3">
+                    <label for="qr-camera-select" class="block text-[11px] text-slate-400 mb-1">Cámara seleccionada:</label>
+                    <select id="qr-camera-select" class="w-full px-3 py-2 rounded-xl bg-[#090b0f] border border-[#262f3d] text-xs text-white"></select>
+                  </div>
+                  <div id="qr-reader-container" class="w-full min-h-[240px] rounded-xl bg-[#090b0f] border border-dashed border-slate-700 flex items-center justify-center overflow-hidden relative">
+                    <div id="qr-reader-placeholder" class="text-center p-6">
+                      <p class="text-xs text-slate-400">Presiona "Activar Cámara" para leer el código QR del marbete.</p>
+                    </div>
+                    <div id="qr-reader" class="w-full"></div>
+                  </div>
+                  <div id="qr-error-box" class="hidden mt-3 text-xs text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 leading-relaxed"></div>
+                </div>
+                <div class="mt-4 space-y-2">
+                  <div class="flex gap-2">
+                    <button id="btn-start-camera" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">Activar Cámara</button>
+                    <button id="btn-stop-camera" type="button" class="hidden flex-1 py-2.5 px-4 rounded-xl bg-red-600/90 hover:bg-red-500 text-white text-sm font-semibold transition">Detener Cámara</button>
+                  </div>
+                  <input id="qr-file-input" type="file" accept="image/*" capture="environment" class="hidden" />
+                  <button id="btn-scan-file" type="button" class="w-full py-2 px-3 rounded-xl bg-[#090b0f] hover:bg-slate-800 border border-[#262f3d] text-slate-300 text-xs font-semibold transition">Escanear desde Foto / Imagen</button>
+                </div>
+              </div>
+              <div class="bg-[#161b22] border border-[#262f3d] rounded-2xl p-5 flex flex-col justify-between">
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Captura Manual de Folio</span>
+                  <p class="text-xs text-slate-400 mt-1 mb-4">Ingresa el folio exacto impreso en la etiqueta del motor.</p>
+                  <form id="manual-folio-form" class="space-y-3">
+                    <input id="manual-folio-input" type="text" placeholder="Ej. MT-2026-001" class="w-full px-4 py-3.5 rounded-xl bg-[#090b0f] border border-[#262f3d] text-white font-mono text-base uppercase tracking-wider placeholder-slate-600 focus:outline-none focus:border-emerald-500" />
+                    <button type="submit" class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition">Abrir Hoja del Motor</button>
+                  </form>
+                  <div id="manual-folio-error" class="hidden mt-3 text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl p-3"></div>
+                </div>
+                <div class="mt-6 pt-4 border-t border-[#262f3d] text-[11px] text-slate-500">Únicamente se muestran las etapas autorizadas para tu usuario.</div>
+              </div>
+            </div>
+          </div>
+          <details class="bg-[#0d1117] border border-[#262f3d] rounded-xl group">
+            <summary class="cursor-pointer select-none px-4 py-3 text-xs font-medium text-slate-500 hover:text-slate-300 flex items-center justify-between">
+              <span>Simular Escaneo (Modo Demo — Pruebas sin cámara ni etiqueta)</span><span>▼</span>
+            </summary>
+            <div class="px-4 pb-4 pt-2 border-t border-[#262f3d]/60">
+              <div id="demo-scan-buttons" class="flex flex-wrap gap-2"></div>
+            </div>
+          </details>
+        </div>
+        <div id="scanner-motor-card" class="hidden space-y-5"></div>
+      </section>
+
+      <!-- MODULE B2: EVIDENCIA / FOTOS (OPERADORES DE FOTOS & ADMIN) -->
+      <section id="view-photos" class="hidden space-y-6">
+        <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5">
+          <h2 class="text-xl font-bold text-white">Evidencia Fotográfica de Motores</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">Selecciona cualquier motor en reparación o reparado para subir, consultar o eliminar sus fotografías (hasta 30 por motor).</p>
+        </div>
+        <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-[#262f3d] flex flex-wrap items-center justify-between gap-3">
+            <input id="photos-tab-search" type="text" placeholder="Buscar folio, cliente, equipo, serie..." class="px-3.5 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white placeholder-slate-500 w-full sm:w-80 focus:outline-none focus:border-emerald-500" />
+            <select id="photos-tab-status-filter" class="px-3 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-xs sm:text-sm text-white">
+              <option value="ALL">Estado: Todos</option>
+              <option value="ACTIVO">En Reparación (Activos)</option>
+              <option value="REPARADO">Reparados</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[#161b22] text-[11px] uppercase tracking-wider text-slate-400 border-b border-[#262f3d]">
+                  <th class="py-3 px-4">Folio</th><th class="py-3 px-4">Cliente / Equipo</th><th class="py-3 px-4">Prioridad</th><th class="py-3 px-4">Estatus</th><th class="py-3 px-4 text-right">Galería</th>
+                </tr>
+              </thead>
+              <tbody id="photos-tab-table-body" class="divide-y divide-[#262f3d] text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODULE C: RECEPCIÓN -->
+      <section id="view-reception" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5">
+          <div>
+            <h2 class="text-xl font-bold text-white">Recepción y Registro de Motores</h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Alta de equipos nuevos, folios e impresión de marbetes QR en hoja tamaño carta.</p>
+          </div>
+          <button id="btn-open-batch-print" type="button" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-lg transition shrink-0">Imprimir Marbetes QR (Hoja Carta)</button>
+        </div>
+        <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5 sm:p-6">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-4">Registrar Nuevo Motor Eléctrico</h3>
+          <form id="reception-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div><label class="block text-xs font-semibold text-slate-400 mb-1">Folio (Automático)</label><input id="rec-folio" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-emerald-300 font-mono font-bold uppercase" /></div>
+            <div><label class="block text-xs font-semibold text-slate-400 mb-1">Cliente / Empresa *</label><input id="rec-cliente" type="text" required placeholder="Ej. Volkswagen de México" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-white" /></div>
+            <div><label class="block text-xs font-semibold text-slate-400 mb-1">Equipo (Marca / HP / Modelo) *</label><input id="rec-equipo" type="text" required placeholder="Ej. Siemens 100 HP 4P 440V" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-white" /></div>
+            <div><label class="block text-xs font-semibold text-slate-400 mb-1">Número de Serie *</label><input id="rec-serie" type="text" required placeholder="Ej. SM-2026-8841" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-white font-mono" /></div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Prioridad en Taller</label>
+              <select id="rec-prioridad" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-white">
+                <option value="critico">Extra Urgente (Rojo)</option>
+                <option value="normal" selected>Urgente (Azul)</option>
+                <option value="programado">Normal (Gris)</option>
+              </select>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-semibold text-slate-400">Fecha Límite de Entrega *</label>
+                <div class="flex gap-1">
+                  <button type="button" data-quick-days="2" class="quick-date-btn px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-semibold text-slate-300">+2d</button>
+                  <button type="button" data-quick-days="5" class="quick-date-btn px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-semibold text-slate-300">+5d</button>
+                  <button type="button" data-quick-days="10" class="quick-date-btn px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-semibold text-slate-300">+10d</button>
+                </div>
+              </div>
+              <input id="rec-fecha-limite" type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-white" />
+            </div>
+            <div class="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-end gap-3 pt-2">
+              <button type="reset" id="btn-reset-reception" class="px-4 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-slate-300 text-sm font-medium">Limpiar</button>
+              <button type="submit" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold">Guardar Motor y Abrir Marbete QR</button>
+            </div>
+          </form>
+        </div>
+        <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-[#262f3d] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300">Directorio de Motores Registrados</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="rec-search" type="text" placeholder="Buscar folio, cliente, equipo..." class="px-3.5 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-xs sm:text-sm text-white w-full sm:w-64" />
+              <select id="rec-status-filter" class="px-3 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-xs sm:text-sm text-white">
+                <option value="ALL">Todos los estados</option><option value="ACTIVO">Solo Activos</option><option value="DETENIDO">Solo Detenidos / En Espera</option><option value="REPARADO">Solo Reparados</option>
+              </select>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead><tr class="bg-[#161b22] text-[11px] uppercase tracking-wider text-slate-400 border-b border-[#262f3d]"><th class="py-3 px-4">Folio</th><th class="py-3 px-4">Cliente / Equipo</th><th class="py-3 px-4">Prioridad</th><th class="py-3 px-4">Entrega</th><th class="py-3 px-4">Avance</th><th class="py-3 px-4">Estado</th><th class="py-3 px-4 text-right">Acciones</th></tr></thead>
+              <tbody id="reception-table-body" class="divide-y divide-[#262f3d] text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODULE D: HISTORIAL -->
+      <section id="view-history" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5">
+          <div>
+            <h2 class="text-xl font-bold text-white">Historial General, Evidencia Fotográfica y Cumplimiento</h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Consulta histórica, galería de hasta 30 fotos por motor y exportación CSV.</p>
+          </div>
+          <button id="btn-export-csv" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">Exportar CSV</button>
+        </div>
+        <div id="history-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-[#262f3d] flex flex-wrap items-center justify-between gap-3">
+            <input id="hist-search" type="text" placeholder="Buscar folio, cliente, serie..." class="px-3.5 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white w-full sm:w-72" />
+            <div class="flex flex-wrap gap-2">
+              <select id="hist-status-filter" class="px-3 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-xs sm:text-sm text-white">
+                <option value="ALL">Estado: Todos</option><option value="REPARADO">Reparados</option><option value="ACTIVO">Activos</option>
+              </select>
+              <select id="hist-priority-filter" class="px-3 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-xs sm:text-sm text-white">
+                <option value="ALL">Prioridad: Todas</option><option value="critico">Extra Urgente</option><option value="normal">Urgente</option><option value="programado">Normal</option>
+              </select>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead><tr class="bg-[#161b22] text-[11px] uppercase tracking-wider text-slate-400 border-b border-[#262f3d]"><th class="py-3 px-4">Folio</th><th class="py-3 px-4">Cliente / Equipo</th><th class="py-3 px-4">Prioridad</th><th class="py-3 px-4">Fechas (Ing / Lím / Cierre)</th><th class="py-3 px-4">Estado</th><th class="py-3 px-4 text-right">Acciones</th></tr></thead>
+              <tbody id="history-table-body" class="divide-y divide-[#262f3d] text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODULE E: USUARIOS Y PERMISOS -->
+      <section id="view-users" class="hidden space-y-6 max-w-6xl mx-auto">
+        <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5">
+          <h2 class="text-xl font-bold text-white">Gestión de Usuarios, Roles y Permisos</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Crea usuarios y designa exactamente qué pantallas, etapas QR y permisos de fotos tiene cada uno.</p>
+        </div>
+        <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5 sm:p-6 space-y-5">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300">Agregar Nuevo Usuario</h3>
+          <form id="add-user-form" class="space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div><label class="block text-[11px] font-semibold text-slate-400 mb-1">Usuario *</label><input id="new-user-username" type="text" required placeholder="Ej. almacen2" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
+              <div><label class="block text-[11px] font-semibold text-slate-400 mb-1">Nombre Completo *</label><input id="new-user-name" type="text" required placeholder="Nombre del empleado" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
+              <div><label class="block text-[11px] font-semibold text-slate-400 mb-1">Contraseña *</label><input id="new-user-password" type="password" required minlength="4" placeholder="Mínimo 4 caracteres" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Plantilla de Rol</label>
+                <select id="new-user-role" class="w-full px-3 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white">
+                  <option value="almacen">Almacén (Solo Etapa Almacén en QR)</option>
+                  <option value="fotos">Operador Fotos (Solo subir/eliminar fotos)</option>
+                  <option value="operador">Operador TV (Solo Pantalla TV)</option>
+                  <option value="supervisor">Supervisor Taller (Escáner 14 etapas)</option>
+                  <option value="admin">Administrador (Acceso Total)</option>
+                  <option value="custom">Personalizado (Elegir abajo)</option>
+                </select>
+              </div>
+            </div>
+            <div id="new-user-perms-box" class="bg-[#161b22] border border-[#262f3d] rounded-2xl p-4 space-y-4"></div>
+            <div class="flex justify-end"><button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">Crear Usuario con Estos Permisos</button></div>
+          </form>
+        </div>
+        <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead><tr class="bg-[#161b22] text-[11px] uppercase tracking-wider text-slate-400 border-b border-[#262f3d]"><th class="py-3 px-4">Usuario</th><th class="py-3 px-4">Nombre</th><th class="py-3 px-4">Rol y Permisos Designados</th><th class="py-3 px-4 text-right">Acciones</th></tr></thead>
+              <tbody id="users-table-body" class="divide-y divide-[#262f3d] text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 3. PRINT STUDIO -->
+  <div id="print-studio-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl w-full max-w-[1380px] h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-[#161b22] border-b border-[#262f3d] flex items-center justify-between gap-3 shrink-0">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-white leading-tight">Centro de Impresión de Marbetes QR — Hoja Tamaño Carta</h3>
+          <p class="text-[11px] sm:text-xs text-slate-400">US Letter (8.5" × 11") · PDF, Impresión y PNG</p>
+        </div>
+        <button id="btn-close-print-studio" type="button" class="p-2 rounded-xl bg-[#0d1117] border border-[#262f3d] text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+        <aside class="w-full lg:w-[410px] shrink-0 border-b lg:border-b-0 lg:border-r border-[#262f3d] bg-[#0d1117] p-4 sm:p-5 overflow-y-auto space-y-5">
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-400 mb-2">1. Modalidad</label>
+            <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#161b22] border border-[#262f3d]">
+              <button id="ps-mode-batch" type="button" class="py-2.5 px-3 rounded-lg text-xs font-bold">Lote: Activos</button>
+              <button id="ps-mode-single" type="button" class="py-2.5 px-3 rounded-lg text-xs font-bold">Individual: 1 QR</button>
+            </div>
+          </div>
+          <div id="ps-batch-panel" class="space-y-2.5">
+            <div class="flex items-center justify-between"><span class="text-xs font-semibold text-emerald-400">Motores activos</span><span id="ps-batch-count" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">0 sel.</span></div>
+            <div class="flex items-center gap-2"><button id="ps-select-all-active" type="button" class="flex-1 py-1.5 px-2.5 rounded-lg bg-[#161b22] border border-[#262f3d] text-[11px] font-semibold">Todos activos</button><button id="ps-select-none-active" type="button" class="py-1.5 px-3 rounded-lg bg-[#161b22] border border-[#262f3d] text-[11px] text-slate-400">Ninguno</button></div>
+            <div id="ps-active-checklist" class="max-h-48 overflow-y-auto space-y-1.5 pr-1"></div>
+          </div>
+          <div id="ps-single-panel" class="hidden space-y-3">
+            <div><label for="ps-single-select" class="block text-xs font-semibold text-slate-300 mb-1.5">Seleccionar Motor</label><select id="ps-single-select" class="w-full px-3 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-xs sm:text-sm text-white"></select></div>
+            <div>
+              <div class="flex items-center justify-between mb-1.5"><label class="text-xs font-semibold text-slate-300">Copias</label><span id="ps-copies-hint" class="text-[11px] text-slate-400 font-mono">1 copia</span></div>
+              <div class="flex items-center gap-2">
+                <button id="ps-copies-dec" type="button" class="w-10 h-10 rounded-xl bg-[#161b22] border border-[#262f3d] font-bold">−</button>
+                <input id="ps-copies-input" type="number" min="1" max="10" value="1" class="flex-1 text-center py-2 rounded-xl bg-[#161b22] border border-[#262f3d] font-mono font-bold" />
+                <button id="ps-copies-inc" type="button" class="w-10 h-10 rounded-xl bg-[#161b22] border border-[#262f3d] font-bold">+</button>
+                <button id="ps-copies-fill" type="button" class="px-3 h-10 rounded-xl bg-slate-800 text-xs font-semibold">Llenar</button>
+              </div>
+            </div>
+          </div>
+          <div><label class="block text-[11px] font-bold uppercase text-slate-400 mb-2">2. Marbetes por Hoja</label><div id="ps-layout-grid" class="grid grid-cols-4 gap-2"></div></div>
+          <div class="pt-3 border-t border-[#262f3d] space-y-2.5">
+            <button id="btn-ps-download-pdf" type="button" class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">Descargar PDF (Hoja Carta)</button>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-ps-direct-print" type="button" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs">Imprimir Directo</button>
+              <button id="btn-ps-download-png" type="button" class="py-2.5 px-3 rounded-xl bg-[#161b22] border border-[#262f3d] text-slate-200 font-semibold text-xs">Descargar PNG</button>
+            </div>
+          </div>
+        </aside>
+        <div class="flex-1 bg-[#090b0f] flex flex-col min-h-0 overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-[#262f3d] bg-[#0d1117]/70 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div class="text-xs text-slate-300"><span class="font-semibold text-white">Vista Previa</span> · <span id="ps-preview-summary" class="font-mono text-emerald-400"></span></div>
+            <div class="flex items-center gap-2">
+              <button id="ps-prev-page" type="button" class="px-2.5 py-1 rounded-lg bg-[#161b22] border border-[#262f3d] text-xs disabled:opacity-40">← Anterior</button>
+              <span id="ps-page-indicator" class="text-xs font-mono px-1">Hoja 1 de 1</span>
+              <button id="ps-next-page" type="button" class="px-2.5 py-1 rounded-lg bg-[#161b22] border border-[#262f3d] text-xs disabled:opacity-40">Siguiente →</button>
+            </div>
+          </div>
+          <div class="flex-1 overflow-auto p-4 sm:p-6 flex items-start justify-center"><div id="ps-letter-preview" class="letter-sheet-preview w-full max-w-[610px] rounded-md p-[3.6%] box-border"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. MODALS -->
+  <div id="motor-status-modal" class="hidden fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div>
+        <h3 class="text-lg font-bold text-white">Estado Operativo del Motor</h3>
+        <p id="motor-status-modal-sub" class="text-xs text-slate-400 mt-1"></p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-400 mb-1">Estado</label>
+        <select id="motor-status-state" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white">
+          <option value="ACTIVO">Activo — visible en Pantalla TV</option>
+          <option value="DETENIDO">Detenido / En Espera — oculto de Pantalla TV</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-400 mb-1">Motivo de detención</label>
+        <select id="motor-status-reason" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white">
+          <option value="">Selecciona un motivo</option>
+          <option value="Autorización del Cliente">Autorización del cliente</option>
+          <option value="Almacén sin materiales">Almacén no ha comprado / entregado materiales</option>
+          <option value="Falta de pieza eléctrica">Falta de pieza eléctrica</option>
+          <option value="Falta de pieza mecánica">Falta de pieza mecánica</option>
+          <option value="Orden técnica">Orden técnica / espera de instrucciones</option>
+          <option value="Otro">Otro motivo</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-400 mb-1">Comentarios</label>
+        <textarea id="motor-status-comment" rows="3" placeholder="Describe qué falta o por qué está detenido..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white resize-none"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="motor-status-cancel" type="button" class="px-4 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-slate-300 text-sm font-semibold">Cancelar</button>
+        <button id="motor-status-save" type="button" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">Guardar Estado</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="timeline-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-[#161b22] border-b border-[#262f3d] flex items-center justify-between">
+        <div><h3 id="timeline-modal-title" class="text-base font-bold text-white">Bitácora</h3><p id="timeline-modal-sub" class="text-xs text-slate-400"></p></div>
+        <button id="btn-close-timeline" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div id="timeline-modal-body" class="p-5 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <div id="photos-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-[#161b22] border-b border-[#262f3d] flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h3 id="photos-modal-title" class="text-base sm:text-lg font-bold text-white">Galería del Motor</h3>
+            <span id="photos-count-pill" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40">0 / 30 fotos</span>
+          </div>
+          <p id="photos-modal-sub" class="text-xs text-slate-400 truncate mt-0.5"></p>
+        </div>
+        <button id="btn-close-photos" type="button" class="p-2 rounded-xl bg-[#0d1117] border border-[#262f3d] text-slate-400 hover:text-white shrink-0">✕</button>
+      </div>
+      <div id="photos-upload-bar" class="p-4 sm:p-5 border-b border-[#262f3d] bg-[#0d1117] space-y-3 shrink-0">
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input id="photo-caption-input" type="text" maxlength="80" placeholder="Descripción opcional (ej. Placa de datos, Bobinado dañado...)" class="flex-1 px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-xs sm:text-sm text-white" />
+          <input id="photo-upload-input" type="file" accept="image/*" multiple class="hidden" />
+          <input id="photo-camera-input" type="file" accept="image/*" capture="environment" class="hidden" />
+          <button id="btn-take-photo" type="button" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-xs sm:text-sm font-bold shrink-0">📷 Tomar Foto</button>
+          <button id="btn-select-photos" type="button" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs sm:text-sm font-bold shrink-0"><span id="btn-select-photos-text">Subir Imágenes</span></button>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span>Compresión automática · Máximo 30 imágenes por motor.</span>
+          <span id="photos-upload-status" class="text-emerald-400 font-semibold hidden"></span>
+        </div>
+      </div>
+      <div id="photos-modal-grid" class="flex-1 overflow-y-auto p-4 sm:p-5"></div>
+    </div>
+  </div>
+
+  <div id="lightbox-modal" class="hidden fixed inset-0 z-[55] bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+    <div class="w-full max-w-5xl flex items-center justify-between gap-3 mb-3">
+      <div class="min-w-0"><div id="lightbox-caption" class="text-sm font-semibold text-white truncate"></div><div id="lightbox-meta" class="text-xs font-mono text-slate-400"></div></div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a id="lightbox-download" download="TAVIMSA_Foto.jpg" href="#" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Descargar</a>
+        <button id="btn-close-lightbox" type="button" class="px-3.5 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-white text-xs font-semibold">Cerrar ✕</button>
+      </div>
+    </div>
+    <div class="relative flex-1 w-full max-w-5xl flex items-center justify-center min-h-0">
+      <img id="lightbox-img" src="" alt="Vista ampliada" class="max-h-[80vh] max-w-full object-contain rounded-xl border border-[#262f3d]" />
+    </div>
+  </div>
+
+  <div id="edit-perms-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-[#161b22] border-b border-[#262f3d] flex items-center justify-between">
+        <div><h3 id="edit-perms-title" class="text-base font-bold text-white">Editar Permisos</h3><p id="edit-perms-sub" class="text-xs text-slate-400"></p></div>
+        <button id="btn-close-edit-perms" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block text-[11px] font-semibold text-slate-400 mb-1">Nombre</label><input id="edit-perms-name" type="text" class="w-full px-3.5 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Plantilla de Rol</label>
+            <select id="edit-perms-role" class="w-full px-3 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white">
+              <option value="almacen">Almacén (Solo Etapa Almacén en QR)</option>
+              <option value="fotos">Operador Fotos (Solo subir/eliminar fotos)</option>
+              <option value="operador">Operador TV (Solo Pantalla TV)</option>
+              <option value="supervisor">Supervisor Taller (Escáner 14 etapas)</option>
+              <option value="admin">Administrador (Acceso Total)</option>
+              <option value="custom">Personalizado</option>
+            </select>
+          </div>
+        </div>
+        <div id="edit-perms-box" class="bg-[#161b22] border border-[#262f3d] rounded-2xl p-4 space-y-4"></div>
+      </div>
+      <div class="px-5 py-4 bg-[#161b22] border-t border-[#262f3d] flex justify-end gap-2">
+        <button id="btn-cancel-edit-perms" type="button" class="px-4 py-2 rounded-xl bg-[#0d1117] border border-[#262f3d] text-slate-300 text-sm font-semibold">Cancelar</button>
+        <button id="btn-save-edit-perms" type="button" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">Guardar Permisos</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <h3 id="confirm-modal-title" class="text-lg font-bold text-white">Confirmar Acción</h3>
+      <p id="confirm-modal-message" class="text-sm text-slate-300"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirm-modal-cancel" type="button" class="px-4 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-slate-300 text-sm font-semibold">Cancelar</button>
+        <button id="confirm-modal-ok" type="button" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-semibold">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="password-modal" class="hidden fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between"><h3 class="text-lg font-bold text-white">Cambiar Contraseña</h3><button id="btn-close-pass-modal" type="button" class="text-slate-400 hover:text-white">✕</button></div>
+      <p id="pass-modal-user" class="text-xs text-slate-400"></p>
+      <form id="change-password-form" class="space-y-4">
+        <input id="pass-modal-new" type="password" required minlength="4" placeholder="Nueva contraseña (mín. 4 caracteres)" class="w-full px-4 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-white text-sm" />
+        <div class="flex justify-end gap-2">
+          <button type="button" id="btn-cancel-pass-modal" class="px-4 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-slate-300 text-sm font-semibold">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">Actualizar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="print-sheet-container"></div>
+
+  <!-- 5. JAVASCRIPT -->
+  <script>
+    (function () {
+      'use strict';
+
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyDeGQkNkgFgj-wPNCIW-55rSTHDGHdmkM4",
+        authDomain: "monitoreo-de-produccion-18350.firebaseapp.com",
+        databaseURL: "https://monitoreo-de-produccion-18350-default-rtdb.firebaseio.com",
+        projectId: "monitoreo-de-produccion-18350",
+        storageBucket: "monitoreo-de-produccion-18350.firebasestorage.app",
+        messagingSenderId: "266473923186",
+        appId: "1:266473923186:web:3319389d398c1f651518eb",
+        measurementId: "G-Z311T2E37T"
+      };
+
+      const STORAGE_KEYS = { USERS: 'tavimsa_users_v2', MOTORS: 'tavimsa_motors_v2', PHOTOS: 'tavimsa_photos_v1', SESSION: 'tavimsa_session_v1', TAB_SESSION: 'tavimsa_tab_session_v1' };
+      const MAX_PHOTOS_PER_MOTOR = 30;
+      const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
+
+      const STAGES = [
+        { key: 'recoleccion',   num: 1,  name: 'Recolección',            short: 'Recol.' },
+        { key: 'recepcion',     num: 2,  name: 'Recepción',              short: 'Recep.' },
+        { key: 'desensamble',   num: 3,  name: 'Desensamble',            short: 'Desens.' },
+        { key: 'val_mecanica',  num: 4,  name: 'Val. Mecánica',          short: 'V. Mec' },
+        { key: 'val_electrica', num: 5,  name: 'Val. Eléctrica',         short: 'V. Eléc' },
+        { key: 'cotizacion',    num: 6,  name: 'Cotización / Luz Verde', short: 'Cotiz.' },
+        { key: 'auto_cliente',  num: 7,  name: 'Autorización del Cliente', short: 'Aut. Cliente' },
+        { key: 'almacen',       num: 8,  name: 'Almacén y Compras',      short: 'Almac.' },
+        { key: 'rep_mecanica',  num: 9,  name: 'Rep. Mecánica',          short: 'R. Mec' },
+        { key: 'rep_electrica', num: 10, name: 'Rep. Eléctrica',         short: 'R. Eléc' },
+        { key: 'ensamble',      num: 11, name: 'Ensamble',               short: 'Ensam.' },
+        { key: 'pruebas',       num: 12, name: 'Pruebas',                short: 'Pruebas' },
+        { key: 'detallado',     num: 13, name: 'Detallado',              short: 'Detall.' },
+        { key: 'entrega',       num: 14, name: 'Entrega',                short: 'Entrega' }
+      ];
+
+      const PRIORITIES = {
+        critico:    { label: 'Extra Urgente', short: 'EXTRA URGENTE', hex: '#dc2626', badgeClass: 'bg-red-500/15 text-red-300 border-red-500/40', headerBg: 'bg-red-950/40 border-red-500/30', dotClass: 'bg-red-500' },
+        normal:     { label: 'Urgente',       short: 'URGENTE',       hex: '#2563eb', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/40', headerBg: 'bg-blue-950/35 border-blue-500/30', dotClass: 'bg-blue-500' },
+        programado: { label: 'Normal',        short: 'NORMAL',        hex: '#475569', badgeClass: 'bg-slate-500/20 text-slate-300 border-slate-500/40', headerBg: 'bg-slate-900/70 border-slate-600/40', dotClass: 'bg-slate-400' }
+      };
+
+      const STAGE_STATUS_META = {
+        pendiente:  { label: 'Pendiente',  dot: 'bg-slate-600' },
+        proceso:    { label: 'En Proceso', dot: 'bg-amber-400 shadow-sm shadow-amber-400/50' },
+        detenido:   { label: 'Detenido',   dot: 'bg-red-500 shadow-sm shadow-red-500/50' },
+        finalizado: { label: 'Finalizado', dot: 'bg-emerald-500 shadow-sm shadow-emerald-500/50' }
+      };
+
+      const TAB_DEFS = [
+        { id: 'tv',        label: 'Pantalla TV' },
+        { id: 'scanner',   label: 'Escáner QR' },
+        { id: 'photos',    label: 'Evidencia / Fotos' },
+        { id: 'reception', label: 'Recepción' },
+        { id: 'history',   label: 'Historial' },
+        { id: 'users',     label: 'Usuarios' }
+      ];
+
+      const ROLE_TEMPLATES = {
+        admin:      { label: 'Administrador',     badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', permissions: { tabs: ['tv', 'scanner', 'photos', 'reception', 'history', 'users'], scannerMode: 'all', allowedStages: STAGES.map(s => s.key), canUploadPhotos: true, canDeletePhotos: true } },
+        almacen:    { label: 'Almacén',           badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',       permissions: { tabs: ['scanner'], scannerMode: 'specific', allowedStages: ['almacen'], canUploadPhotos: false, canDeletePhotos: false } },
+        fotos:      { label: 'Operador Fotos',    badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30',    permissions: { tabs: ['photos'], scannerMode: 'specific', allowedStages: [], canUploadPhotos: true, canDeletePhotos: true } },
+        operador:   { label: 'Operador TV',       badge: 'bg-blue-500/15 text-blue-300 border-blue-500/30',          permissions: { tabs: ['tv'], scannerMode: 'specific', allowedStages: [], canUploadPhotos: false, canDeletePhotos: false } },
+        supervisor: { label: 'Supervisor Taller', badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',        permissions: { tabs: ['scanner', 'photos', 'reception'], scannerMode: 'all', allowedStages: STAGES.map(s => s.key), canUploadPhotos: true, canDeletePhotos: false } },
+        custom:     { label: 'Personalizado',     badge: 'bg-slate-500/20 text-slate-300 border-slate-500/40',       permissions: { tabs: ['scanner'], scannerMode: 'specific', allowedStages: ['almacen'], canUploadPhotos: false, canDeletePhotos: false } }
+      };
+
+      const PRINT_LAYOUTS = {
+        1:  { count: 1,  cols: 1, rows: 1, tag: 'Gigante',    orient: 'vertical' },
+        2:  { count: 2,  cols: 1, rows: 2, tag: 'Grande',     orient: 'horizontal' },
+        3:  { count: 3,  cols: 1, rows: 3, tag: 'Horizontal', orient: 'horizontal' },
+        4:  { count: 4,  cols: 2, rows: 2, tag: 'Mediano',    orient: 'vertical' },
+        6:  { count: 6,  cols: 2, rows: 3, tag: 'Estándar',   orient: 'horizontal' },
+        8:  { count: 8,  cols: 2, rows: 4, tag: 'Compacto',   orient: 'horizontal' },
+        10: { count: 10, cols: 2, rows: 5, tag: 'Mini',       orient: 'horizontal' }
+      };
+
+      let users = [], motors = [], currentUser = null, activeTab = null, scannedMotorId = null, restoredActiveTab = null;
+      let html5QrInstance = null, cameraRunning = false, cameraBusy = false, isProcessingScan = false, availableCameras = [];
+      let rtdb = null, isCloudConnected = false, rtdbListenersAttached = false;
+      let activePhotoMotorId = null, activePhotoRef = null, activeMotorPhotos = [], photosLoading = false;
+      let editingPermsUsername = null, pendingConfirmCallback = null, passwordChangeTargetUsername = null, clockInterval = null, inactivityTimer = null;
+      const qrDataUrlCache = new Map();
+      const printStudio = { isOpen: false, mode: 'batch', selectedBatchIds: new Set(), singleMotorId: '', singleCopies: 1, perPage: 6, currentPage: 1 };
+      const syncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('tavimsa_sync_channel') : null;
+
+      function sha256PureJS(ascii) {
+        function r(v, a) { return (v >>> a) | (v << (32 - a)); }
+        const mp = Math.pow, mw = mp(2, 32), lp = 'length';
+        let i, j, res = '', words = [], abl = ascii[lp] * 8, h = [], k = [], pc = 0, ic = {};
+        for (let c = 2; pc < 64; c++) if (!ic[c]) { for (i = 0; i < 313; i += c) ic[i] = c; h[pc] = (mp(c, 0.5) * mw) | 0; k[pc++] = (mp(c, 1 / 3) * mw) | 0; }
+        ascii += '\x80';
+        while (ascii[lp] % 64 - 56) ascii += '\x00';
+        for (i = 0; i < ascii[lp]; i++) { j = ascii.charCodeAt(i); if (j >> 8) return ''; words[i >> 2] |= j << ((3 - i) % 4) * 8; }
+        words[words[lp]] = ((abl / mw) | 0); words[words[lp]] = abl;
+        for (j = 0; j < words[lp];) {
+          const w = words.slice(j, j += 16), oh = h.slice(0);
+          for (i = 0; i < 64; i++) {
+            const w15 = w[i - 15], w2 = w[i - 2], a = h[0], e = h[4];
+            const t1 = h[7] + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & h[5]) ^ ((~e) & h[6])) + k[i] + (w[i] = (i < 16) ? w[i] : (w[i - 16] + (r(w15, 7) ^ r(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (r(w2, 17) ^ r(w2, 19) ^ (w2 >>> 10))) | 0);
+            const t2 = (r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & h[1]) ^ (a & h[2]) ^ (h[1] & h[2]));
+            h.unshift((t1 + t2) | 0); h[4] = (h[4] + t1) | 0;
+          }
+          for (i = 0; i < 8; i++) h[i] = (h[i] + oh[i]) | 0;
+        }
+        for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { const b = (h[i] >> (j * 8)) & 255; res += ((b < 16) ? 0 : '') + b.toString(16); }
+        return res;
+      }
+
+      async function hashPassword(plain) {
+        try {
+          if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+            const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(plain));
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+          }
+        } catch (err) {}
+        return sha256PureJS(unescape(encodeURIComponent(plain)));
+      }
+
+      function esc(str) { return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+      function safeRtdbKey(key) { return String(key || 'item').replace(/[.#$\[\]\/]/g, '_'); }
+      function clonePerms(p) {
+        return {
+          tabs: Array.isArray(p?.tabs) ? [...p.tabs] : ['tv'],
+          scannerMode: p?.scannerMode === 'all' ? 'all' : 'specific',
+          allowedStages: Array.isArray(p?.allowedStages) ? [...p.allowedStages] : [],
+          canUploadPhotos: Boolean(p?.canUploadPhotos),
+          canDeletePhotos: Boolean(p?.canDeletePhotos)
+        };
+      }
+      function getUserPermissions(user) {
+        if (!user) return clonePerms(ROLE_TEMPLATES.operador.permissions);
+        if (user.role === 'admin' && !user.permissions) return clonePerms(ROLE_TEMPLATES.admin.permissions);
+        if (user.permissions && typeof user.permissions === 'object') return clonePerms(user.permissions);
+        return clonePerms((ROLE_TEMPLATES[user.role] || ROLE_TEMPLATES.operador).permissions);
+      }
+      function getAllowedStagesForUser(user) {
+        const perms = getUserPermissions(user);
+        if (perms.scannerMode === 'all') return STAGES;
+        const set = new Set(perms.allowedStages || []);
+        return STAGES.filter(s => set.has(s.key));
+      }
+      function toISODate(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+      function addDaysISO(offset) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + offset); return toISODate(d); }
+      function formatNowTimestamp() { return new Date().toLocaleString('es-MX', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+      function formatDateDMY(iso) { if (!iso) return '—'; const p = String(iso).split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(iso); }
+      function splitEquipoAndPotencia(eq, exp = '') {
+        const raw = String(eq || '').trim();
+        if (exp) return { marcaModelo: raw, potencia: String(exp).trim() };
+        const m = raw.match(/(\d+(?:[.,]\d+)?\s*(?:HP|kW|KW|CV)(?:\s*\(\s*\d+(?:[.,]\d+)?\s*(?:HP|kW|KW|CV)\s*\))?)/i);
+        if (m) { return { marcaModelo: raw.replace(m[0], '').replace(/\s{2,}/g, ' ').trim() || raw, potencia: m[1].replace(/\s+/g, ' ').trim() }; }
+        return { marcaModelo: raw, potencia: '—' };
+      }
+
+      function getDeadlineInfo(fechaLimiteStr) {
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const parts = (fechaLimiteStr || '').split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return { diff: 0, label: 'SIN FECHA', badgeClass: 'bg-slate-700 text-slate-300 border-slate-600', overdue: false };
+        const diff = Math.round((new Date(parts[0], parts[1] - 1, parts[2]) - today) / 86400000);
+        if (diff < 0) return { diff, overdue: true, label: `ATRASADO (${Math.abs(diff)}d)`, badgeClass: 'bg-red-600 text-white border-red-400 animate-soft-pulse' };
+        if (diff === 0) return { diff, overdue: false, label: 'VENCE HOY', badgeClass: 'bg-orange-500 text-white border-orange-400' };
+        if (diff <= 2) return { diff, overdue: false, label: `POR VENCER (${diff}d)`, badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/50' };
+        return { diff, overdue: false, label: `A TIEMPO · QUEDAN ${diff}d`, badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' };
+      }
+
+      function showToast(msg, type = 'success') {
+        const c = document.getElementById('toast-container');
+        const cls = { success: 'border-emerald-500/50 text-emerald-200', info: 'border-blue-500/50 text-blue-200', warning: 'border-amber-500/50 text-amber-200', error: 'border-red-500/50 text-red-200' };
+        const dot = { success: 'bg-emerald-400', info: 'bg-blue-400', warning: 'bg-amber-400', error: 'bg-red-400' };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto bg-[#0d1117] border rounded-xl px-4 py-3 shadow-2xl text-xs sm:text-sm flex items-start gap-2.5 transition-all duration-300 ${cls[type] || cls.info}`;
+        el.innerHTML = `<span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${dot[type] || dot.info}"></span><span>${esc(msg)}</span>`;
+        c.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 4200);
+      }
+
+      function getQRDataURL(value, size = 360) {
+        const key = `${value}__${size}`;
+        if (qrDataUrlCache.has(key)) return qrDataUrlCache.get(key);
+        try {
+          if (typeof QRious !== 'undefined') {
+            const qr = new QRious({ value: String(value || 'TAVIMSA'), size, level: 'M', background: '#ffffff', foreground: '#000000', padding: 10 });
+            const url = qr.toDataURL('image/png');
+            qrDataUrlCache.set(key, url);
+            return url;
+          }
+        } catch (err) {}
+        return '';
+      }
+
+      function createDefaultEtapas(overrides = {}) {
+        const obj = {};
+        STAGES.forEach(s => { obj[s.key] = Object.assign({ status: 'pendiente', responsable: '', nota: '', updatedAt: '' }, overrides[s.key] || {}); });
+        return obj;
+      }
+
+      function isRepairComplete(motor) {
+        return STAGES.slice(0, 13).every(s => motor?.etapas?.[s.key]?.status === 'finalizado');
+      }
+
+      function normalizeMotor(m) {
+        if (!m || typeof m !== 'object') return null;
+        const rawEtapas = Object.assign({}, m.etapas || {});
+        if (!rawEtapas.detallado && rawEtapas.salida) {
+          rawEtapas.detallado = Object.assign({}, rawEtapas.salida);
+          if (m.estado === 'REPARADO' && !rawEtapas.entrega) rawEtapas.entrega = Object.assign({}, rawEtapas.salida);
+        }
+        delete rawEtapas.salida;
+        const normalizedEtapas = createDefaultEtapas(rawEtapas);
+        const legacyEntregado = m.estado === 'REPARADO'
+          && normalizedEtapas.entrega?.status === 'finalizado';
+        const entregado = Boolean(m.entregado) || legacyEntregado;
+        const repairComplete = STAGES.slice(0, 13).every(s => normalizedEtapas[s.key]?.status === 'finalizado');
+        const shouldBeReparado = normalizedEtapas.entrega?.status === 'finalizado'
+          || (repairComplete && m.estado !== 'DETENIDO');
+        const normalizedEstado = shouldBeReparado
+          ? 'REPARADO'
+          : (m.estado || 'ACTIVO');
+        const almacenChecklist = m.almacenChecklist && typeof m.almacenChecklist === 'object'
+          ? {
+              electrico: Boolean(m.almacenChecklist.electrico),
+              mecanico: Boolean(m.almacenChecklist.mecanico),
+              fracciones: Boolean(m.almacenChecklist.fracciones)
+            }
+          : { electrico: false, mecanico: false, fracciones: false };
+        return {
+          id: String(m.id || ''), cliente: String(m.cliente || ''), equipo: String(m.equipo || ''), serie: String(m.serie || ''),
+          prioridad: m.prioridad || 'normal', fechaIngreso: m.fechaIngreso || '', fechaLimite: m.fechaLimite || '',
+          estado: normalizedEstado, fechaCierre: m.fechaCierre || (shouldBeReparado ? toISODate(new Date()) : ''), photoCount: Number(m.photoCount) || 0,
+          entregado, fechaEntrega: m.fechaEntrega || (entregado ? (m.fechaCierre || '') : ''),
+          detenidoRazon: String(m.detenidoRazon || ''), detenidoComentario: String(m.detenidoComentario || ''), detenidoFecha: String(m.detenidoFecha || ''),
+          almacenChecklist,
+          etapas: normalizedEtapas,
+          historial: Array.isArray(m.historial) ? m.historial : (m.historial && typeof m.historial === 'object' ? Object.values(m.historial) : [])
+        };
+      }
+
+      function countCompletedStages(motor) { return STAGES.reduce((a, s) => a + (motor.etapas?.[s.key]?.status === 'finalizado' ? 1 : 0), 0); }
+      function hasStoppedStage(motor) { return STAGES.some(s => motor.etapas?.[s.key]?.status === 'detenido'); }
+      function getNextFolio() {
+        const yr = new Date().getFullYear();
+        let max = 0;
+        motors.forEach(m => { const mt = String(m.id || '').match(/(\d+)$/); if (mt) max = Math.max(max, parseInt(mt[1], 10)); });
+        return `MT-${yr}-${String(max + 1).padStart(3, '0')}`;
+      }
+
+      async function buildDefaultUsersList() {
+        return [
+          { username: 'admin',          nombre: 'Administrador General',         role: 'admin',    permissions: clonePerms(ROLE_TEMPLATES.admin.permissions),    passwordHash: await hashPassword('tavimsa2026'), createdAt: toISODate(new Date()) },
+          { username: 'almacen',        nombre: 'Encargado de Almacén',          role: 'almacen',  permissions: clonePerms(ROLE_TEMPLATES.almacen.permissions),  passwordHash: await hashPassword('almacen2026'), createdAt: toISODate(new Date()) },
+          { username: 'operador_fotos', nombre: 'Operador Evidencia Fotográfica',role: 'fotos',    permissions: clonePerms(ROLE_TEMPLATES.fotos.permissions),    passwordHash: await hashPassword('fotos2026'),   createdAt: toISODate(new Date()) },
+          { username: 'operador',       nombre: 'Operador Pantalla TV',          role: 'operador', permissions: clonePerms(ROLE_TEMPLATES.operador.permissions), passwordHash: await hashPassword('tv2026'),      createdAt: toISODate(new Date()) }
+        ];
+      }
+
+      async function seedUsersIfEmpty() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.USERS);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              users = parsed.filter(u => u && u.username !== 'jefe');
+              migrateLegacyRolePermissions();
+              return;
+            }
+          }
+        } catch (e) {}
+        users = await buildDefaultUsersList();
+        migrateLegacyRolePermissions();
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+      }
+
+      function migrateLegacyRolePermissions() {
+        let changed = false;
+        users.forEach(user => {
+          if (user.role === 'supervisor') {
+            const p = clonePerms(user.permissions || ROLE_TEMPLATES.supervisor.permissions);
+            if (!p.tabs.includes('reception')) p.tabs.push('reception');
+            if (!p.tabs.includes('photos')) p.tabs.push('photos');
+            if (!p.tabs.includes('scanner')) p.tabs.push('scanner');
+            p.scannerMode = 'all';
+            p.allowedStages = STAGES.map(s => s.key);
+            p.canUploadPhotos = true;
+            if (JSON.stringify(user.permissions) !== JSON.stringify(p)) {
+              user.permissions = p;
+              changed = true;
+            }
+          }
+          if (user.role === 'admin') {
+            const p = clonePerms(ROLE_TEMPLATES.admin.permissions);
+            if (JSON.stringify(user.permissions) !== JSON.stringify(p)) {
+              user.permissions = p;
+              changed = true;
+            }
+          }
+        });
+        if (changed) {
+          localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+          if (rtdb) users.forEach(user => syncUserToCloud(user));
+        }
+      }
+
+      function seedMotorsIfEmpty() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.MOTORS);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              motors = parsed.map(normalizeMotor).filter(Boolean);
+              return;
+            }
+          }
+        } catch (e) {}
+        const nowTs = formatNowTimestamp();
+        const allDone = {};
+        STAGES.forEach(s => { allDone[s.key] = { status: 'finalizado', responsable: 'Ing. R. Méndez', nota: 'Etapa completada.', updatedAt: nowTs }; });
+        motors = [
+          {
+            id: 'MT-2026-001', cliente: 'Volkswagen de México', equipo: 'Siemens 150 HP 4P 440V', serie: 'SM-99812-A',
+            prioridad: 'critico', fechaIngreso: addDaysISO(-7), fechaLimite: addDaysISO(-2), estado: 'ACTIVO', fechaCierre: '', photoCount: 0,
+            etapas: createDefaultEtapas({ recoleccion: { status: 'finalizado', responsable: 'Logística', nota: 'Recolectado en VW Nave 4', updatedAt: nowTs }, recepcion: { status: 'finalizado', responsable: 'Admin', nota: 'Ingreso urgente', updatedAt: nowTs }, desensamble: { status: 'finalizado', responsable: 'C. Morales', nota: 'Rodamientos dañados', updatedAt: nowTs }, val_mecanica: { status: 'finalizado', responsable: 'J. Ramírez', nota: 'Metalizado de flecha', updatedAt: nowTs }, val_electrica: { status: 'finalizado', responsable: 'L. Ortiz', nota: 'Estator aterrizado', updatedAt: nowTs }, cotizacion: { status: 'finalizado', responsable: 'Ventas', nota: 'OC autorizada', updatedAt: nowTs }, almacen: { status: 'finalizado', responsable: 'Almacén', nota: 'Baleros SKF entregados', updatedAt: nowTs }, rep_mecanica: { status: 'finalizado', responsable: 'J. Ramírez', nota: 'Balanceo OK', updatedAt: nowTs }, rep_electrica: { status: 'proceso', responsable: 'L. Ortiz', nota: 'Embobinado clase H en horneado', updatedAt: nowTs } }),
+            historial: [{ fecha: nowTs, usuario: 'admin', mensaje: 'Motor registrado (Prioridad Extra Urgente).' }]
+          },
+          {
+            id: 'MT-2026-002', cliente: 'Ternium Planta Puebla', equipo: 'WEG W22 200 HP 1800 RPM', serie: 'WG-44109-X',
+            prioridad: 'critico', fechaIngreso: addDaysISO(-5), fechaLimite: addDaysISO(0), estado: 'ACTIVO', fechaCierre: '', photoCount: 0,
+            etapas: createDefaultEtapas({ recoleccion: { status: 'finalizado', responsable: 'Logística', nota: 'Recolectado en Ternium', updatedAt: nowTs }, recepcion: { status: 'finalizado', responsable: 'Admin', nota: 'Entrega urgente hoy', updatedAt: nowTs }, desensamble: { status: 'finalizado', responsable: 'C. Morales', nota: 'Carcasa OK', updatedAt: nowTs }, val_mecanica: { status: 'finalizado', responsable: 'J. Ramírez', nota: 'Tolerancias OK', updatedAt: nowTs }, val_electrica: { status: 'finalizado', responsable: 'L. Ortiz', nota: 'Limpieza y barniz', updatedAt: nowTs }, cotizacion: { status: 'finalizado', responsable: 'Ventas', nota: 'Autorizado', updatedAt: nowTs }, almacen: { status: 'finalizado', responsable: 'Almacén', nota: 'Sellos entregados', updatedAt: nowTs }, rep_mecanica: { status: 'finalizado', responsable: 'J. Ramírez', nota: 'Rodamientos 6316', updatedAt: nowTs }, rep_electrica: { status: 'finalizado', responsable: 'L. Ortiz', nota: 'Barnizado VPI', updatedAt: nowTs }, ensamble: { status: 'proceso', responsable: 'C. Morales', nota: 'Armado de tapas', updatedAt: nowTs } }),
+            historial: [{ fecha: nowTs, usuario: 'admin', mensaje: 'Motor registrado (Prioridad Extra Urgente).' }]
+          },
+          {
+            id: 'MT-2026-003', cliente: 'Cemex Tepeaca', equipo: 'ABB M3BP 100 HP 6P', serie: 'AB-77310-C',
+            prioridad: 'normal', fechaIngreso: addDaysISO(-4), fechaLimite: addDaysISO(2), estado: 'ACTIVO', fechaCierre: '', photoCount: 0,
+            etapas: createDefaultEtapas({ recoleccion: { status: 'finalizado', responsable: 'Logística', nota: 'Recolectado en planta', updatedAt: nowTs }, recepcion: { status: 'finalizado', responsable: 'Admin', nota: 'Recibido en plataforma', updatedAt: nowTs }, desensamble: { status: 'finalizado', responsable: 'M. Torres', nota: 'Desarmado completo', updatedAt: nowTs }, val_mecanica: { status: 'finalizado', responsable: 'J. Ramírez', nota: 'Tapa con juego', updatedAt: nowTs }, val_electrica: { status: 'finalizado', responsable: 'L. Ortiz', nota: 'Rebobinado total', updatedAt: nowTs }, cotizacion: { status: 'finalizado', responsable: 'Ventas', nota: 'OC autorizada', updatedAt: nowTs }, almacen: { status: 'detenido', responsable: 'Almacén', nota: 'Esperando llegada de balero especial', updatedAt: nowTs } }),
+            historial: [{ fecha: nowTs, usuario: 'almacen', mensaje: 'Almacén en DETENIDO — Esperando llegada de balero especial.' }]
+          },
+          {
+            id: 'MT-2026-004', cliente: 'Audi México San José Chiapa', equipo: 'US Motors 60 HP Vertical', serie: 'US-88120-V',
+            prioridad: 'programado', fechaIngreso: addDaysISO(-1), fechaLimite: addDaysISO(9), estado: 'ACTIVO', fechaCierre: '', photoCount: 0,
+            etapas: createDefaultEtapas({ recoleccion: { status: 'proceso', responsable: 'Logística', nota: 'Unidad en ruta por el equipo', updatedAt: nowTs } }),
+            historial: [{ fecha: nowTs, usuario: 'admin', mensaje: 'Motor registrado (Prioridad Normal).' }]
+          },
+          {
+            id: 'MT-2026-005', cliente: 'Granjas Carroll', equipo: 'Toshiba 75 HP EQP Global', serie: 'TS-55019-G',
+            prioridad: 'normal', fechaIngreso: addDaysISO(-14), fechaLimite: addDaysISO(-3), estado: 'REPARADO', fechaCierre: addDaysISO(-4), photoCount: 0,
+            etapas: createDefaultEtapas(allDone),
+            historial: [{ fecha: nowTs, usuario: 'admin', mensaje: 'Etapa 14 (Entrega) finalizada. Equipo REPARADO.' }]
+          }
+        ];
+        localStorage.setItem(STORAGE_KEYS.MOTORS, JSON.stringify(motors));
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* FIREBASE REALTIME DATABASE                                          */
+      /* ------------------------------------------------------------------- */
+      function updateCloudBadges(mode, labelText, detailMsg = '') {
+        const lb = document.getElementById('login-cloud-status');
+        const dbx = document.getElementById('login-cloud-detail');
+        const dtx = document.getElementById('login-cloud-detail-text');
+        const nb = document.getElementById('cloud-status-badge');
+        const st = { cloud: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300', local: 'bg-amber-500/15 border-amber-500/40 text-amber-300', error: 'bg-red-500/15 border-red-500/40 text-red-300' };
+        const dt = { cloud: 'bg-emerald-400 animate-pulse', local: 'bg-amber-400', error: 'bg-red-400' };
+        if (lb) { lb.className = `mt-3 text-[11px] px-3 py-1 rounded-full border ${st[mode]}`; lb.textContent = labelText; }
+        if (dbx && dtx) { if (mode === 'error' && detailMsg) { dtx.textContent = detailMsg; dbx.classList.remove('hidden'); } else dbx.classList.add('hidden'); }
+        if (nb) { nb.className = `hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold ${st[mode]}`; nb.innerHTML = `<span class="w-2 h-2 rounded-full ${dt[mode]}"></span><span>${esc(labelText)}</span>`; }
+      }
+
+      function withTimeout(p, ms, label) {
+        return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`Tiempo agotado (${label})`)), ms))]);
+      }
+
+      function formatFirebaseErrorHelp(err) {
+        const raw = String(err?.code || err?.message || err || 'Error desconocido');
+        if (/permission_denied|permission/i.test(raw)) return `Firebase bloqueó el acceso (${raw}). Revisa las Reglas de Realtime Database (".read": true, ".write": true).`;
+        if (/Tiempo agotado/i.test(raw)) return `No hubo respuesta de Firebase (${raw}). Verifica tu conexión a internet.`;
+        return `Detalle Firebase: ${raw}`;
+      }
+
+      async function connectFirebaseRealtime() {
+        if (typeof firebase === 'undefined') {
+          updateCloudBadges('error', 'Sin SDK Firebase', 'No se pudo cargar Firebase desde gstatic.com.');
+          return;
+        }
+        try {
+          if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+          rtdb = firebase.database();
+          updateCloudBadges('local', 'Conectando con Firebase...');
+
+          const seededSnap = await withTimeout(rtdb.ref('tavimsa/seeded').once('value'), 9000, 'lectura inicial');
+          if (!seededSnap.exists()) {
+            const uMap = {}, mMap = {};
+            users.forEach(u => { uMap[safeRtdbKey(u.username)] = JSON.parse(JSON.stringify(u)); });
+            motors.forEach(m => { mMap[safeRtdbKey(m.id)] = JSON.parse(JSON.stringify(m)); });
+            await withTimeout(rtdb.ref('tavimsa').set({ seeded: true, migrated_v2: true, users: uMap, motors: mMap }), 9000, 'carga inicial');
+          } else {
+            const migSnap = await withTimeout(rtdb.ref('tavimsa/migrated_v2').once('value'), 6000, 'migración');
+            if (!migSnap.exists()) {
+              await rtdb.ref('tavimsa/users/jefe').remove();
+              const defUsers = await buildDefaultUsersList();
+              for (const u of defUsers) {
+                if (u.username === 'almacen' || u.username === 'operador_fotos') {
+                  const s = await rtdb.ref(`tavimsa/users/${safeRtdbKey(u.username)}`).once('value');
+                  if (!s.exists()) await rtdb.ref(`tavimsa/users/${safeRtdbKey(u.username)}`).set(u);
+                }
+              }
+              await rtdb.ref('tavimsa/migrated_v2').set(true);
+            }
+          }
+
+          if (!rtdbListenersAttached) {
+            rtdbListenersAttached = true;
+            rtdb.ref('tavimsa/users').on('value', (snap) => {
+              const val = snap.val();
+              if (val && typeof val === 'object') {
+                users = Object.values(val).filter(u => u && u.username !== 'jefe');
+                migrateLegacyRolePermissions();
+                localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+                if (currentUser) {
+                  const up = users.find(u => u.username === currentUser.username);
+                  if (up) {
+                    currentUser = up;
+                    renderNavTabs();
+                    if (!canAccessTab(currentUser, activeTab)) setActiveTab(getDefaultTabForUser(currentUser));
+                  }
+                }
+                if (activeTab === 'users') renderUsersModule();
+              }
+            }, (err) => updateCloudBadges('error', 'Error Reglas Firebase', formatFirebaseErrorHelp(err)));
+
+            rtdb.ref('tavimsa/motors').on('value', (snap) => {
+              const val = snap.val();
+              motors = (val && typeof val === 'object')
+                ? Object.values(val).map(normalizeMotor).filter(Boolean).sort((a, b) => String(b.id).localeCompare(String(a.id)))
+                : [];
+              localStorage.setItem(STORAGE_KEYS.MOTORS, JSON.stringify(motors));
+              persistCompletedRepairs();
+              isCloudConnected = true;
+              updateCloudBadges('cloud', 'Firebase En Vivo');
+              renderActiveView();
+              if (printStudio.isOpen) renderPrintStudio();
+            }, (err) => {
+              isCloudConnected = false;
+              const msg = formatFirebaseErrorHelp(err);
+              updateCloudBadges('error', 'Sin permiso en Firebase', msg);
+              showToast(msg, 'error');
+            });
+          }
+          isCloudConnected = true;
+          updateCloudBadges('cloud', 'Firebase En Vivo');
+        } catch (err) {
+          isCloudConnected = false;
+          const helpMsg = formatFirebaseErrorHelp(err);
+          updateCloudBadges('error', 'Error Firebase (Modo Local)', helpMsg);
+          showToast(helpMsg, 'error');
+        }
+      }
+
+      function saveUsers(b = true) { localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users)); if (b && syncChannel) syncChannel.postMessage({ type: 'SYNC_USERS' }); }
+      function saveMotors(b = true) { localStorage.setItem(STORAGE_KEYS.MOTORS, JSON.stringify(motors)); if (b && syncChannel) syncChannel.postMessage({ type: 'SYNC_MOTORS' }); }
+      async function syncMotorToCloud(m) {
+        if (isRepairComplete(m) && m.estado !== 'DETENIDO') {
+          m.estado = 'REPARADO';
+          m.fechaCierre = m.fechaCierre || toISODate(new Date());
+        }
+        saveMotors(true);
+        if (rtdb) try { await rtdb.ref(`tavimsa/motors/${safeRtdbKey(m.id)}`).set(JSON.parse(JSON.stringify(m))); } catch (e) { showToast(formatFirebaseErrorHelp(e), 'error'); }
+      }
+
+      async function persistCompletedRepairs() {
+        let changed = false;
+        motors.forEach(m => {
+          if (isRepairComplete(m) && m.estado !== 'DETENIDO' && m.estado !== 'REPARADO') {
+            m.estado = 'REPARADO';
+            m.fechaCierre = m.fechaCierre || toISODate(new Date());
+            changed = true;
+          }
+        });
+        if (changed) {
+          saveMotors(true);
+          if (rtdb) {
+            await Promise.all(motors.filter(isRepairComplete).map(m =>
+              rtdb.ref(`tavimsa/motors/${safeRtdbKey(m.id)}`).set(JSON.parse(JSON.stringify(m)))
+            ));
+          }
+          renderActiveView();
+        }
+      }
+      async function deleteMotorFromCloud(id) {
+        saveMotors(true);
+        try { const al = JSON.parse(localStorage.getItem(STORAGE_KEYS.PHOTOS) || '{}'); delete al[id]; localStorage.setItem(STORAGE_KEYS.PHOTOS, JSON.stringify(al)); } catch (e) {}
+        if (rtdb) try { await Promise.all([rtdb.ref(`tavimsa/motors/${safeRtdbKey(id)}`).remove(), rtdb.ref(`tavimsa/photos/${safeRtdbKey(id)}`).remove()]); } catch (e) { showToast(formatFirebaseErrorHelp(e), 'error'); }
+      }
+      async function syncUserToCloud(u) { saveUsers(true); if (rtdb) try { await rtdb.ref(`tavimsa/users/${safeRtdbKey(u.username)}`).set(JSON.parse(JSON.stringify(u))); } catch (e) { showToast(formatFirebaseErrorHelp(e), 'error'); } }
+      async function deleteUserFromCloud(un) { saveUsers(true); if (rtdb) try { await rtdb.ref(`tavimsa/users/${safeRtdbKey(un)}`).remove(); } catch (e) { showToast(formatFirebaseErrorHelp(e), 'error'); } }
+
+      function reloadFromStorage() {
+        if (isCloudConnected) return;
+        try {
+          const u = localStorage.getItem(STORAGE_KEYS.USERS); if (u) users = JSON.parse(u);
+          const m = localStorage.getItem(STORAGE_KEYS.MOTORS); if (m) motors = JSON.parse(m).map(normalizeMotor).filter(Boolean);
+        } catch (e) {}
+        renderActiveView();
+        if (printStudio.isOpen) renderPrintStudio();
+      }
+      if (syncChannel) syncChannel.onmessage = () => reloadFromStorage();
+      window.addEventListener('storage', (e) => { if (!isCloudConnected && (e.key === STORAGE_KEYS.MOTORS || e.key === STORAGE_KEYS.USERS)) reloadFromStorage(); });
+
+      /* ------------------------------------------------------------------- */
+      /* AUTH & NAVIGATION                                                   */
+      /* ------------------------------------------------------------------- */
+      function canAccessTab(user, tabId) { return Boolean(user && getUserPermissions(user).tabs.includes(tabId)); }
+      function getDefaultTabForUser(user) { return getUserPermissions(user).tabs[0] || 'tv'; }
+      function restoreSession() {
+        try {
+          if (sessionStorage.getItem(STORAGE_KEYS.TAB_SESSION) !== '1') return false;
+          const raw = localStorage.getItem(STORAGE_KEYS.SESSION);
+          if (!raw) return false;
+          const sess = JSON.parse(raw);
+          if (sess.activeTab !== 'tv' && (!sess.lastActivity || Date.now() - Number(sess.lastActivity) > SESSION_TIMEOUT_MS)) {
+            localStorage.removeItem(STORAGE_KEYS.SESSION);
+            return false;
+          }
+          restoredActiveTab = sess.activeTab || null;
+          const found = users.find(u => u.username === sess.username);
+          if (found) { currentUser = found; return true; }
+        } catch (e) {}
+        return false;
+      }
+
+      function enterApp() {
+        sessionStorage.setItem(STORAGE_KEYS.TAB_SESSION, '1');
+        document.getElementById('login-view').classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+        document.getElementById('user-badge-name').textContent = currentUser.nombre || currentUser.username;
+        document.getElementById('user-badge-role').textContent = (ROLE_TEMPLATES[currentUser.role] || { label: currentUser.role }).label;
+        renderNavTabs();
+        const tabToRestore = restoredActiveTab && canAccessTab(currentUser, restoredActiveTab) ? restoredActiveTab : getDefaultTabForUser(currentUser);
+        restoredActiveTab = null;
+        setActiveTab(tabToRestore);
+        startTVClock();
+        startSessionTimeout();
+      }
+
+      function startSessionTimeout() {
+        if (inactivityTimer) clearTimeout(inactivityTimer);
+        const refresh = () => {
+          if (!currentUser) return;
+          try { localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({ username: currentUser.username, activeTab: activeTab || 'tv', lastActivity: Date.now() })); } catch (e) {}
+        };
+        const reset = () => {
+          refresh();
+          if (inactivityTimer) clearTimeout(inactivityTimer);
+          if (activeTab === 'tv') {
+            inactivityTimer = null;
+            return;
+          }
+          inactivityTimer = setTimeout(() => {
+            if (currentUser) {
+              showToast('La sesión expiró por inactividad. Inicia sesión nuevamente.', 'warning');
+              logout();
+            }
+          }, SESSION_TIMEOUT_MS);
+        };
+        ['click', 'keydown', 'touchstart', 'mousemove'].forEach(ev => window.addEventListener(ev, reset, { passive: true }));
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) refresh();
+          else reset();
+        });
+        reset();
+      }
+
+      async function logout() {
+        await stopCameraScanner();
+        closePhotosModal();
+        exitTVFullscreen();
+        if (inactivityTimer) clearTimeout(inactivityTimer);
+        inactivityTimer = null;
+        currentUser = null; activeTab = null; scannedMotorId = null;
+        localStorage.removeItem(STORAGE_KEYS.SESSION);
+        sessionStorage.removeItem(STORAGE_KEYS.TAB_SESSION);
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('login-view').classList.remove('hidden');
+        document.getElementById('login-form').reset();
+        document.getElementById('login-error').classList.add('hidden');
+      }
+
+      function renderNavTabs() {
+        const nav = document.getElementById('nav-tabs');
+        const perms = getUserPermissions(currentUser);
+        nav.innerHTML = TAB_DEFS.filter(t => perms.tabs.includes(t.id)).map(t => `<button type="button" data-tab="${t.id}" class="nav-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">${esc(t.label)}</button>`).join('');
+        nav.querySelectorAll('.nav-tab-btn').forEach(btn => btn.addEventListener('click', () => setActiveTab(btn.dataset.tab)));
+      }
+
+      async function setActiveTab(tabId) {
+        if (!currentUser || !canAccessTab(currentUser, tabId)) { showToast('Acceso denegado para tu perfil.', 'error'); return; }
+        if (activeTab === 'scanner' && tabId !== 'scanner') await stopCameraScanner();
+        activeTab = tabId;
+        if (currentUser) {
+          try { localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({ username: currentUser.username, activeTab, lastActivity: Date.now() })); } catch (e) {}
+        }
+        if (inactivityTimer) clearTimeout(inactivityTimer);
+        if (activeTab === 'tv') {
+          inactivityTimer = null;
+        } else {
+          inactivityTimer = setTimeout(() => {
+            if (currentUser) {
+              showToast('La sesión expiró por inactividad. Inicia sesión nuevamente.', 'warning');
+              logout();
+            }
+          }, SESSION_TIMEOUT_MS);
+        }
+        document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+          btn.className = btn.dataset.tab === tabId
+            ? 'nav-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-emerald-600/20 text-emerald-300 border border-emerald-500/40'
+            : 'nav-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition text-slate-400 hover:text-white hover:bg-[#161b22] border border-transparent';
+        });
+        TAB_DEFS.forEach(t => { const el = document.getElementById(`view-${t.id}`); if (el) el.classList.toggle('hidden', t.id !== tabId); });
+        renderActiveView();
+      }
+
+      function renderActiveView() {
+        if (!currentUser || !activeTab) return;
+        if (activeTab === 'tv') renderTVModule();
+        if (activeTab === 'scanner') renderScannerModule();
+        if (activeTab === 'photos') renderPhotosTabModule();
+        if (activeTab === 'reception') renderReceptionModule();
+        if (activeTab === 'history') renderHistoryModule();
+        if (activeTab === 'users') renderUsersModule();
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* MODULE A: TV                                                        */
+      /* ------------------------------------------------------------------- */
+      function startTVClock() {
+        if (clockInterval) clearInterval(clockInterval);
+        const u = () => {
+          const n = new Date();
+          const t = document.getElementById('tv-clock-time'), d = document.getElementById('tv-clock-date');
+          if (t) t.textContent = n.toLocaleTimeString('es-MX', { hour12: false });
+          if (d) d.textContent = n.toLocaleDateString('es-MX', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+        };
+        u(); clockInterval = setInterval(u, 1000);
+      }
+      function enterTVFullscreen() { document.body.classList.add('tv-fullscreen-active'); document.getElementById('btn-exit-tv-fullscreen').classList.remove('hidden'); try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {} }
+      function exitTVFullscreen() { document.body.classList.remove('tv-fullscreen-active'); document.getElementById('btn-exit-tv-fullscreen').classList.add('hidden'); try { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); } catch (e) {} }
+
+      function renderTVModule() {
+        const active = motors.filter(m => m.estado === 'ACTIVO');
+        const rep = motors.filter(m => m.estado === 'REPARADO').length;
+        const kpis = [
+          { label: 'Motores Activos',    val: active.length,                                                acc: 'text-white',       b: 'border-slate-700' },
+          { label: 'Extra Urgentes',     val: active.filter(m => m.prioridad === 'critico').length,         acc: 'text-red-400',     b: 'border-red-500/35' },
+          { label: 'Atrasados',          val: active.filter(m => getDeadlineInfo(m.fechaLimite).overdue).length, acc: 'text-orange-400', b: 'border-orange-500/35' },
+          { label: 'Detenidos / Espera', val: motors.filter(m => m.estado === 'DETENIDO').length,                acc: 'text-amber-400',   b: 'border-amber-500/35' },
+          { label: 'Reparados (Hist.)',  val: rep,                                                          acc: 'text-emerald-400', b: 'border-emerald-500/35' }
+        ];
+        document.getElementById('tv-kpis').innerHTML = kpis.map(k => `<div class="bg-[#0d1117] border ${k.b} rounded-2xl p-4"><span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">${esc(k.label)}</span><div class="font-mono text-3xl sm:text-4xl font-extrabold mt-2 ${k.acc}">${k.val}</div></div>`).join('');
+
+        document.getElementById('tv-priority-boards').innerHTML = ['critico', 'normal', 'programado'].map(pk => {
+          const pm = PRIORITIES[pk];
+          const list = active.filter(m => m.prioridad === pk).sort((a, b) => (a.fechaLimite || '').localeCompare(b.fechaLimite || ''));
+          const rows = list.length === 0 ? `<div class="p-6 text-center text-xs text-slate-500">Sin motores activos en esta prioridad.</div>` : `
+            <div class="overflow-x-auto"><table class="w-full text-left border-collapse pointer-events-none select-none">
+              <thead><tr class="bg-[#161b22] text-[10px] uppercase text-slate-400 border-b border-[#262f3d]">
+                <th class="py-2.5 px-3 w-36">Folio / Entrega</th><th class="py-2.5 px-3 min-w-[180px]">Cliente y Equipo</th>
+                ${STAGES.map(s => `<th class="py-2.5 px-1 text-center font-semibold" title="${esc(s.name)}">${s.num}<br/><span class="text-[9px] text-slate-500 font-normal">${esc(s.short)}</span></th>`).join('')}
+                <th class="py-2.5 px-3 text-right w-20">Avance</th>
+              </tr></thead>
+              <tbody class="divide-y divide-[#262f3d]/80">${list.map(m => {
+                const dl = getDeadlineInfo(m.fechaLimite), done = countCompletedStages(m), pct = Math.round((done / STAGES.length) * 100);
+                return `<tr class="bg-[#0d1117]">
+                  <td class="py-3 px-3"><div class="font-mono font-bold text-sm text-white">${esc(m.id)}</div><div class="mt-1 inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${dl.badgeClass}">${esc(dl.label)}</div><div class="text-[10px] text-slate-500 font-mono mt-0.5">Lím: ${esc(m.fechaLimite)}</div></td>
+                  <td class="py-3 px-3"><div class="font-semibold text-sm text-slate-100 leading-tight">${esc(m.cliente)}</div><div class="text-xs text-slate-400 mt-0.5">${esc(m.equipo)}</div><div class="text-[10px] font-mono text-slate-500">S/N: ${esc(m.serie)}</div></td>
+                  ${STAGES.map(s => `<td class="py-3 px-1 text-center"><span class="inline-block w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full ${(STAGE_STATUS_META[m.etapas?.[s.key]?.status] || STAGE_STATUS_META.pendiente).dot}"></span></td>`).join('')}
+                  <td class="py-3 px-3 text-right"><div class="font-mono text-xs font-bold text-white">${done}/${STAGES.length}</div><div class="w-16 ml-auto h-1.5 rounded-full bg-slate-800 mt-1 overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${pct}%"></div></div></td>
+                </tr>`;
+              }).join('')}</tbody>
+            </table></div>`;
+          return `<div class="rounded-2xl border overflow-hidden ${pm.headerBg}"><div class="px-4 py-3 flex items-center justify-between border-b border-[#262f3d]"><div class="flex items-center gap-2.5"><span class="w-3 h-3 rounded-full ${pm.dotClass}"></span><h3 class="text-sm sm:text-base font-extrabold uppercase tracking-wider text-white">${esc(pm.label)}</h3></div><span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#090b0f]/70 border border-[#262f3d] text-slate-200">${list.length} motor${list.length === 1 ? '' : 'es'}</span></div>${rows}</div>`;
+        }).join('');
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* MODULE B: ESCÁNER QR                                                */
+      /* ------------------------------------------------------------------- */
+      function renderScannerModule() {
+        const allowedStages = getAllowedStagesForUser(currentUser);
+        const isRestricted = getUserPermissions(currentUser).scannerMode !== 'all';
+        document.getElementById('scanner-module-title').textContent = isRestricted && allowedStages.length === 1 ? `Escáner QR — ${allowedStages[0].name}` : (isRestricted ? 'Escáner QR — Área Asignada' : 'Escáner QR — Supervisión');
+        document.getElementById('scanner-module-sub').textContent = isRestricted && allowedStages.length === 1 ? `Escanea el QR o captura el folio para actualizar únicamente "${allowedStages[0].name}".` : 'Escanea el marbete QR o captura el folio para actualizar las etapas autorizadas.';
+
+        const demo = document.getElementById('demo-scan-buttons');
+        demo.innerHTML = motors.map(m => `<button type="button" data-demo-folio="${esc(m.id)}" class="px-3 py-1.5 rounded-lg bg-[#161b22] hover:bg-emerald-600/20 border border-[#262f3d] text-xs font-mono text-slate-300">${esc(m.id)} · ${esc(m.cliente.split(' ')[0])} ${m.estado === 'REPARADO' ? '(Rep.)' : ''}</button>`).join('');
+        demo.querySelectorAll('[data-demo-folio]').forEach(b => b.addEventListener('click', () => openScannedMotor(b.dataset.demoFolio)));
+
+        const homeEl = document.getElementById('scanner-home'), cardEl = document.getElementById('scanner-motor-card');
+        if (!scannedMotorId) { homeEl.classList.remove('hidden'); cardEl.classList.add('hidden'); return; }
+        const motor = motors.find(m => m.id === scannedMotorId);
+        if (!motor) { scannedMotorId = null; homeEl.classList.remove('hidden'); cardEl.classList.add('hidden'); return; }
+
+        homeEl.classList.add('hidden'); cardEl.classList.remove('hidden');
+        const pm = PRIORITIES[motor.prioridad] || PRIORITIES.normal, dl = getDeadlineInfo(motor.fechaLimite), done = countCompletedStages(motor);
+        const stagesHtml = allowedStages.length === 0
+          ? `<div class="p-6 text-center text-sm text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl">Tu usuario no tiene etapas asignadas.</div>`
+          : allowedStages.map(s => {
+              const st = motor.etapas?.[s.key] || { status: 'pendiente', responsable: '', nota: '', updatedAt: '' };
+              const sm = STAGE_STATUS_META[st.status] || STAGE_STATUS_META.pendiente;
+              const wh = motor.almacenChecklist || { electrico: false, mecanico: false, fracciones: false };
+              return `<div class="bg-[#161b22] border border-[#262f3d] rounded-xl p-3.5 sm:p-4 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5"><span class="w-7 h-7 rounded-lg bg-[#090b0f] border border-[#262f3d] flex items-center justify-center font-mono text-xs font-bold">${s.num}</span><div><div class="text-sm font-bold text-white flex items-center gap-2"><span>${esc(s.name)}</span><span class="w-2.5 h-2.5 rounded-full ${sm.dot}"></span></div>${st.updatedAt ? `<div class="text-[10px] text-slate-500">Últ. cambio: ${esc(st.updatedAt)}</div>` : ''}</div></div>
+                  <select data-stage-status="${s.key}" class="px-3 py-2 rounded-lg bg-[#090b0f] border border-[#262f3d] text-xs font-semibold text-white">
+                    <option value="pendiente" ${st.status === 'pendiente' ? 'selected' : ''}>Pendiente</option>
+                    <option value="proceso" ${st.status === 'proceso' ? 'selected' : ''}>En Proceso</option>
+                    <option value="detenido" ${st.status === 'detenido' ? 'selected' : ''}>Detenido / Espera</option>
+                    <option value="finalizado" ${st.status === 'finalizado' ? 'selected' : ''}>Finalizado</option>
+                  </select>
+                </div>
+                ${s.key === 'almacen' ? `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  ${[
+                    ['electrico', 'M. Eléctrico'],
+                    ['mecanico', 'M. Mecánico'],
+                    ['fracciones', 'Fracciones']
+                  ].map(([key, label]) => `<button type="button" data-warehouse-item="${key}" class="py-2.5 px-3 rounded-lg border text-xs font-bold transition ${wh[key] ? 'bg-emerald-600/25 border-emerald-500/50 text-emerald-300' : 'bg-[#090b0f] border-[#262f3d] text-slate-300'}">${wh[key] ? '● Verde · ' : '○ Pendiente · '}${esc(label)}</button>`).join('')}
+                </div>` : ''}
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <input type="text" data-stage-resp="${s.key}" value="${esc(st.responsable)}" placeholder="Técnico / Responsable" class="sm:col-span-4 px-3 py-2 rounded-lg bg-[#090b0f] border border-[#262f3d] text-xs text-white" />
+                  <input type="text" data-stage-nota="${s.key}" value="${esc(st.nota)}" placeholder="Nota técnica / observación..." class="sm:col-span-6 px-3 py-2 rounded-lg bg-[#090b0f] border border-[#262f3d] text-xs text-white" />
+                  <button type="button" data-save-stage="${s.key}" class="sm:col-span-2 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Guardar</button>
+                </div>
+              </div>`;
+            }).join('');
+
+        cardEl.innerHTML = `
+          <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono text-2xl font-extrabold text-white">${esc(motor.id)}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${pm.badgeClass}">${esc(pm.label)}</span>
+                ${motor.estado === 'REPARADO' ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${motor.entregado ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'} border">${motor.entregado ? 'REPARADO / ENTREGADO' : 'REPARADO'} (${esc(motor.entregado ? motor.fechaEntrega : motor.fechaCierre || '')})</span>` : `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${dl.badgeClass}">${esc(dl.label)}</span>`}
+              </div>
+              <div class="text-base font-semibold text-slate-200">${esc(motor.cliente)} — <span class="text-slate-400">${esc(motor.equipo)}</span></div>
+              <div class="text-xs text-slate-400 flex flex-wrap gap-x-4 font-mono"><span>S/N: ${esc(motor.serie)}</span><span>Ingreso: ${esc(motor.fechaIngreso)}</span><span>Límite: ${esc(motor.fechaLimite)}</span><span>Avance: ${done}/${STAGES.length}</span></div>
+            </div>
+            <button id="btn-close-scanned-motor" type="button" class="px-4 py-2.5 rounded-xl bg-[#161b22] hover:bg-slate-800 border border-[#262f3d] text-xs sm:text-sm font-semibold shrink-0">← Escanear Otro Motor</button>
+          </div>
+          <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#262f3d]">
+              <h3 class="text-sm font-bold uppercase text-white">${isRestricted ? `Etapa(s) Habilitada(s) (${allowedStages.length})` : 'Actualización de las 14 Etapas'}</h3>
+              ${!isRestricted ? '<span class="text-[11px] text-amber-300">Finalizar Etapa 14 (Entrega) cierra el motor y lo mueve al Historial.</span>' : ''}
+            </div>
+            <div class="space-y-3">${stagesHtml}</div>
+          </div>
+          ${!isRestricted ? `<div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5"><h3 class="text-sm font-bold uppercase text-slate-300 mb-3">Bitácora de Movimientos</h3><div class="space-y-2.5 max-h-64 overflow-y-auto">${(motor.historial || []).slice().reverse().map(h => `<div class="flex items-start gap-3 text-xs bg-[#161b22] border border-[#262f3d] rounded-xl p-3"><span class="w-2 h-2 rounded-full bg-emerald-500 mt-1 shrink-0"></span><div><div class="text-slate-200">${esc(h.mensaje)}</div><div class="text-[10px] text-slate-500 font-mono mt-0.5">${esc(h.fecha)} · Usuario: ${esc(h.usuario)}</div></div></div>`).join('')}</div></div>` : ''}
+        `;
+        document.getElementById('btn-close-scanned-motor').addEventListener('click', () => { scannedMotorId = null; renderScannerModule(); });
+        cardEl.querySelectorAll('[data-save-stage]').forEach(b => b.addEventListener('click', async () => {
+          const sk = b.dataset.saveStage;
+          await updateMotorStage(motor.id, sk, cardEl.querySelector(`[data-stage-status="${sk}"]`).value, cardEl.querySelector(`[data-stage-resp="${sk}"]`).value.trim(), cardEl.querySelector(`[data-stage-nota="${sk}"]`).value.trim());
+        }));
+        cardEl.querySelectorAll('[data-warehouse-item]').forEach(b => b.addEventListener('click', async () => await toggleWarehouseItem(motor.id, b.dataset.warehouseItem)));
+      }
+
+      async function toggleWarehouseItem(motorId, itemKey) {
+        const motor = motors.find(m => m.id === motorId); if (!motor) return;
+        motor.almacenChecklist = motor.almacenChecklist || { electrico: false, mecanico: false, fracciones: false };
+        motor.almacenChecklist[itemKey] = !motor.almacenChecklist[itemKey];
+        motor.etapas = motor.etapas || createDefaultEtapas();
+        motor.etapas.almacen = motor.etapas.almacen || { status: 'pendiente', responsable: '', nota: '', updatedAt: '' };
+        const allReady = motor.almacenChecklist.electrico && motor.almacenChecklist.mecanico && motor.almacenChecklist.fracciones;
+        if (allReady) {
+          motor.etapas.almacen.status = 'finalizado';
+          motor.etapas.almacen.responsable = motor.etapas.almacen.responsable || currentUser.nombre || currentUser.username;
+          motor.etapas.almacen.nota = 'M. Eléctrico, M. Mecánico y Fracciones completos.';
+        } else if (motor.etapas.almacen.status === 'finalizado') {
+          motor.etapas.almacen.status = 'proceso';
+        }
+        motor.etapas.almacen.updatedAt = formatNowTimestamp();
+        motor.historial = motor.historial || [];
+        motor.historial.push({ fecha: motor.etapas.almacen.updatedAt, usuario: currentUser.username, mensaje: `Almacén: ${itemKey === 'electrico' ? 'M. Eléctrico' : itemKey === 'mecanico' ? 'M. Mecánico' : 'Fracciones'} → ${motor.almacenChecklist[itemKey] ? 'completo / verde' : 'pendiente'}${allReady ? '. Almacén marcado automáticamente en Finalizado.' : ''}` });
+        await syncMotorToCloud(motor);
+        renderScannerModule();
+      }
+
+      async function openScannedMotor(rawFolio) {
+        const clean = String(rawFolio || '').trim().toUpperCase(), err = document.getElementById('manual-folio-error');
+        err.classList.add('hidden');
+        const found = motors.find(m => m.id.toUpperCase() === clean);
+        if (!found) { err.textContent = `No se encontró el folio "${clean}".`; err.classList.remove('hidden'); showToast(`Folio "${clean}" no encontrado.`, 'error'); return; }
+        await stopCameraScanner();
+        scannedMotorId = found.id;
+        document.getElementById('manual-folio-input').value = '';
+        renderScannerModule();
+        showToast(`Motor ${found.id} abierto.`, 'success');
+      }
+
+      async function updateMotorStage(motorId, stageKey, newStatus, responsable, nota) {
+        if (!getAllowedStagesForUser(currentUser).some(s => s.key === stageKey)) { showToast('Sin permiso para modificar esta etapa.', 'error'); return; }
+        const motor = motors.find(m => m.id === motorId); if (!motor) return;
+        const si = STAGES.find(s => s.key === stageKey), nowTs = formatNowTimestamp();
+        if (!motor.etapas) motor.etapas = createDefaultEtapas();
+        if (stageKey === 'almacen' && newStatus === 'finalizado') {
+          const wh = motor.almacenChecklist || { electrico: false, mecanico: false, fracciones: false };
+          if (!wh.electrico || !wh.mecanico || !wh.fracciones) {
+            showToast('Almacén no puede finalizarse: deben estar verdes M. Eléctrico, M. Mecánico y Fracciones.', 'warning');
+            return;
+          }
+        }
+        motor.etapas[stageKey] = { status: newStatus, responsable: responsable || currentUser.nombre || currentUser.username, nota, updatedAt: nowTs };
+        const stLabel = STAGE_STATUS_META[newStatus]?.label || newStatus;
+        motor.historial = motor.historial || [];
+        motor.historial.push({ fecha: nowTs, usuario: currentUser.username, mensaje: `Etapa ${si.num} (${si.name}) → ${stLabel}${responsable ? ` [Resp: ${responsable}]` : ''}${nota ? ` — ${nota}` : ''}` });
+        if (stageKey === 'entrega' && newStatus === 'finalizado') {
+          motor.estado = 'REPARADO'; motor.fechaCierre = toISODate(new Date());
+          motor.entregado = true; motor.fechaEntrega = toISODate(new Date());
+          motor.historial.push({ fecha: nowTs, usuario: currentUser.username, mensaje: 'Etapa 14 (Entrega) finalizada. Equipo REPARADO y ENTREGADO, cerrado y movido a Historial.' });
+          showToast(`¡${motor.id} marcado como REPARADO y entregado!`, 'success');
+        } else if (isRepairComplete(motor) && !motor.entregado) {
+          motor.estado = 'REPARADO'; motor.fechaCierre = motor.fechaCierre || toISODate(new Date());
+          motor.historial.push({ fecha: nowTs, usuario: currentUser.username, mensaje: 'Las etapas 1 a 13 quedaron finalizadas. Equipo reparado y retirado de Pantalla TV.' });
+          showToast(`¡${motor.id} reparado y retirado de la Pantalla TV!`, 'success');
+        } else if (stageKey !== 'entrega' && motor.estado === 'REPARADO' && !motor.entregado) {
+          motor.estado = 'ACTIVO'; motor.fechaCierre = '';
+          motor.historial.push({ fecha: nowTs, usuario: currentUser.username, mensaje: 'Una etapa operativa fue reactivada. Motor visible nuevamente en Pantalla TV.' });
+          showToast(`¡${motor.id} reactivado en Pantalla TV!`, 'success');
+        } else if (stageKey === 'entrega' && newStatus !== 'finalizado' && motor.entregado) {
+          motor.entregado = false; motor.fechaEntrega = '';
+          motor.historial.push({ fecha: nowTs, usuario: currentUser.username, mensaje: 'Entrega reactivada; el motor ya no aparece como entregado.' });
+        } else { showToast(`Etapa "${si.name}" actualizada a ${stLabel}.`, 'success'); }
+        await syncMotorToCloud(motor);
+        renderScannerModule();
+      }
+
+      function showCameraErrorBox(msg) { const b = document.getElementById('qr-error-box'); if (!b) return; if (!msg) { b.classList.add('hidden'); b.textContent = ''; } else { b.textContent = msg; b.classList.remove('hidden'); } }
+      function pickPreferredCameraId(cams) { if (!Array.isArray(cams) || !cams.length) return null; const r = cams.find(c => /back|rear|environment|trasera|main/i.test(c.label || '')); return (r || cams[cams.length - 1]).id; }
+
+      async function startCameraScanner(forcedId = null) {
+        if (cameraBusy) return;
+        const sp = document.getElementById('camera-status-pill'), ph = document.getElementById('qr-reader-placeholder'), bs = document.getElementById('btn-start-camera'), bp = document.getElementById('btn-stop-camera'), sw = document.getElementById('qr-camera-select-wrap'), se = document.getElementById('qr-camera-select');
+        showCameraErrorBox('');
+        if (!window.isSecureContext) { showCameraErrorBox('La cámara requiere HTTPS (GitHub Pages).'); return; }
+        if (!navigator.mediaDevices?.getUserMedia) { showCameraErrorBox('Navegador sin soporte de cámara. Usa "Escanear desde Foto".'); return; }
+        if (typeof Html5Qrcode === 'undefined') { showCameraErrorBox('No se cargó html5-qrcode.'); return; }
+        cameraBusy = true; isProcessingScan = false;
+        try {
+          if (cameraRunning) await stopCameraScanner();
+          sp.textContent = 'Solicitando permiso...'; sp.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+          let target = { facingMode: 'environment' };
+          try {
+            availableCameras = await Html5Qrcode.getCameras();
+            if (availableCameras?.length) {
+              const cid = forcedId || pickPreferredCameraId(availableCameras);
+              if (cid) target = cid;
+              if (availableCameras.length > 1) {
+                se.innerHTML = availableCameras.map((c, idx) => `<option value="${esc(c.id)}" ${c.id === cid ? 'selected' : ''}>${esc(c.label || `Cámara ${idx + 1}`)}</option>`).join('');
+                sw.classList.remove('hidden');
+              } else sw.classList.add('hidden');
+            }
+          } catch (e) {}
+          ph.classList.add('hidden');
+          html5QrInstance = new Html5Qrcode('qr-reader');
+          const cfg = { fps: 12, qrbox: (vw, vh) => { const sz = Math.max(160, Math.min(260, Math.floor(Math.min(vw, vh) * 0.72))); return { width: sz, height: sz }; }, aspectRatio: 1.0 };
+          const onOk = async (txt) => { if (isProcessingScan) return; isProcessingScan = true; await openScannedMotor(txt); };
+          try { await html5QrInstance.start(target, cfg, onOk, () => {}); }
+          catch (e) { if (typeof target !== 'string') await html5QrInstance.start({ facingMode: 'user' }, cfg, onOk, () => {}); else throw e; }
+          cameraRunning = true; sp.textContent = 'Escaneando'; sp.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'; bs.classList.add('hidden'); bp.classList.remove('hidden');
+        } catch (err) {
+          cameraRunning = false; ph.classList.remove('hidden');
+          try { html5QrInstance?.clear(); } catch (e) {}
+          html5QrInstance = null; sp.textContent = 'Error / Sin permiso'; sp.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-red-500/15 text-red-300 border border-red-500/30';
+          const en = err?.name || String(err || '');
+          showCameraErrorBox(/NotAllowed|Permission/i.test(en) ? 'Permiso de cámara denegado. Habilítalo en el candado de la URL o usa "Escanear desde Foto".' : `No se pudo iniciar la cámara (${en}). Usa "Escanear desde Foto".`);
+        } finally { cameraBusy = false; }
+      }
+
+      async function stopCameraScanner() {
+        const sp = document.getElementById('camera-status-pill'), ph = document.getElementById('qr-reader-placeholder'), bs = document.getElementById('btn-start-camera'), bp = document.getElementById('btn-stop-camera');
+        if (html5QrInstance && cameraRunning) { try { await html5QrInstance.stop(); } catch (e) {} try { html5QrInstance.clear(); } catch (e) {} }
+        html5QrInstance = null; cameraRunning = false; isProcessingScan = false;
+        if (ph) ph.classList.remove('hidden');
+        if (sp) { sp.textContent = 'Inactiva'; sp.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700'; }
+        if (bs) bs.classList.remove('hidden'); if (bp) bp.classList.add('hidden');
+      }
+
+      async function scanQRFromImageFile(file) {
+        if (!file || typeof Html5Qrcode === 'undefined') return;
+        try {
+          if (cameraRunning) await stopCameraScanner();
+          const fq = new Html5Qrcode('qr-reader', false);
+          const txt = await fq.scanFile(file, false);
+          try { fq.clear(); } catch (e) {}
+          await openScannedMotor(txt);
+        } catch (e) { showCameraErrorBox('No se detectó ningún código QR legible en la imagen.'); showToast('No se pudo leer el QR.', 'warning'); }
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* MODULE B2: EVIDENCIA / FOTOS                                        */
+      /* ------------------------------------------------------------------- */
+      function renderPhotosTabModule() {
+        const q = (document.getElementById('photos-tab-search').value || '').trim().toLowerCase();
+        const stF = document.getElementById('photos-tab-status-filter').value;
+        const filtered = motors.filter(m => (stF === 'ALL' || m.estado === stF) && (!q || m.id.toLowerCase().includes(q) || m.cliente.toLowerCase().includes(q) || m.equipo.toLowerCase().includes(q) || m.serie.toLowerCase().includes(q)));
+        const tbody = document.getElementById('photos-tab-table-body');
+        if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-500 text-xs">Sin motores con esos filtros.</td></tr>`; return; }
+        tbody.innerHTML = filtered.map(m => {
+          const pm = PRIORITIES[m.prioridad] || PRIORITIES.normal, isRep = m.estado === 'REPARADO', pc = Number(m.photoCount) || 0;
+          return `<tr class="hover:bg-[#161b22]/70 transition">
+            <td class="py-3 px-4 font-mono font-bold text-white whitespace-nowrap">${esc(m.id)}</td>
+            <td class="py-3 px-4"><div class="font-semibold text-slate-100">${esc(m.cliente)}</div><div class="text-xs text-slate-400">${esc(m.equipo)} <span class="text-slate-500 font-mono">· S/N ${esc(m.serie)}</span></div></td>
+            <td class="py-3 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${pm.badgeClass}">${esc(pm.short)}</span></td>
+            <td class="py-3 px-4 whitespace-nowrap">${isRep ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${m.entregado ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'} border">${m.entregado ? 'REPARADO / ENTREGADO' : 'REPARADO'}</span>` : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/15 text-blue-300 border border-blue-500/40">ACTIVO</span>`}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap"><button type="button" data-open-photos="${esc(m.id)}" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-bold transition">Fotos (${pc}/${MAX_PHOTOS_PER_MOTOR})</button></td>
+          </tr>`;
+        }).join('');
+        tbody.querySelectorAll('[data-open-photos]').forEach(b => b.addEventListener('click', () => openPhotosModal(b.dataset.openPhotos)));
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* MODULE C & D: RECEPCIÓN E HISTORIAL                                 */
+      /* ------------------------------------------------------------------- */
+      function renderReceptionModule() {
+        const fi = document.getElementById('rec-folio'); if (!fi.value) fi.value = getNextFolio();
+        const di = document.getElementById('rec-fecha-limite'); if (!di.value) di.value = addDaysISO(5);
+        const q = (document.getElementById('rec-search').value || '').trim().toLowerCase(), sf = document.getElementById('rec-status-filter').value;
+        const filtered = motors.filter(m => (sf === 'ALL' || m.estado === sf) && (!q || m.id.toLowerCase().includes(q) || m.cliente.toLowerCase().includes(q) || m.equipo.toLowerCase().includes(q) || m.serie.toLowerCase().includes(q)));
+        const tbody = document.getElementById('reception-table-body');
+        if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500 text-xs">Sin motores con esos filtros.</td></tr>`; return; }
+        tbody.innerHTML = filtered.map(m => {
+          const pm = PRIORITIES[m.prioridad] || PRIORITIES.normal, dl = getDeadlineInfo(m.fechaLimite), done = countCompletedStages(m), pc = Number(m.photoCount) || 0;
+          return `<tr class="hover:bg-[#161b22]/70 transition">
+            <td class="py-3 px-4 font-mono font-bold text-white whitespace-nowrap">${esc(m.id)}</td>
+            <td class="py-3 px-4"><div class="font-semibold text-slate-100">${esc(m.cliente)}</div><div class="text-xs text-slate-400">${esc(m.equipo)} <span class="text-slate-500 font-mono">· S/N ${esc(m.serie)}</span></div></td>
+            <td class="py-3 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${pm.badgeClass}">${esc(pm.short)}</span></td>
+            <td class="py-3 px-4 whitespace-nowrap"><div class="font-mono text-xs text-slate-200">${esc(m.fechaLimite)}</div>${m.estado === 'ACTIVO' ? `<div class="text-[10px] mt-0.5 ${dl.overdue ? 'text-red-400 font-bold' : 'text-slate-400'}">${esc(dl.label)}</div>` : ''}</td>
+            <td class="py-3 px-4 whitespace-nowrap font-mono text-xs text-slate-300">${done}/${STAGES.length}</td>
+            <td class="py-3 px-4 whitespace-nowrap">${m.estado === 'REPARADO'
+              ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${m.entregado ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'} border">${m.entregado ? 'REPARADO / ENTREGADO' : 'REPARADO'}</span>${m.entregado && m.fechaEntrega ? `<div class="text-[9px] font-mono text-cyan-400 mt-1">Entrega: ${esc(m.fechaEntrega)}</div>` : ''}`
+              : m.estado === 'DETENIDO'
+                ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-500/15 text-red-300 border border-red-500/40">DETENIDO</span><div class="text-[10px] text-red-300 mt-1 max-w-[220px] font-semibold">${esc(m.detenidoRazon || 'En espera')}</div>${m.detenidoComentario ? `<div class="text-[10px] text-slate-400 mt-0.5 max-w-[220px] whitespace-normal">${esc(m.detenidoComentario)}</div>` : ''}${m.detenidoFecha ? `<div class="text-[9px] font-mono text-slate-500 mt-0.5">${esc(m.detenidoFecha)}</div>` : ''}`
+                : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/15 text-blue-300 border border-blue-500/40">ACTIVO</span>`}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap"><div class="inline-flex items-center gap-1.5">
+              <button type="button" data-action="print-single" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-semibold">Imprimir QR</button>
+              <button type="button" data-action="photos" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-semibold">Fotos (${pc}/${MAX_PHOTOS_PER_MOTOR})</button>
+              <button type="button" data-action="motor-status" data-id="${esc(m.id)}" class="${m.estado === 'DETENIDO' ? 'bg-red-600/20 text-red-300 border-red-500/40' : 'bg-blue-600/20 text-blue-300 border-blue-500/40'} px-2.5 py-1.5 rounded-lg hover:bg-blue-600 hover:text-white border text-xs font-semibold">${m.estado === 'DETENIDO' ? 'Reactivar / Editar' : 'Activo / Detenido'}</button>
+              <button type="button" data-action="timeline" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-[#161b22] hover:bg-slate-700 border border-[#262f3d] text-slate-300 text-xs font-semibold">Bitácora</button>
+              <button type="button" data-action="delete-motor" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-semibold">Eliminar</button>
+            </div></td>
+          </tr>`;
+        }).join('');
+        wireMotorRowActions(tbody);
+      }
+
+      function renderHistoryModule() {
+        const total = motors.length, rep = motors.filter(m => m.estado === 'REPARADO'), act = motors.filter(m => m.estado === 'ACTIVO').length;
+        const onT = rep.filter(m => !m.fechaCierre || !m.fechaLimite || m.fechaCierre <= m.fechaLimite).length;
+        const pct = rep.length > 0 ? Math.round((onT / rep.length) * 100) : 100;
+        document.getElementById('history-kpis').innerHTML = [
+          { l: 'Total Histórico', v: total, c: 'text-white' }, { l: 'Reparados / Entregados', v: rep.length, c: 'text-emerald-400' },
+          { l: 'Activos en Planta', v: act, c: 'text-blue-400' }, { l: 'Cumplimiento a Tiempo', v: `${pct}%`, c: 'text-amber-300' }
+        ].map(k => `<div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-4"><div class="text-[11px] uppercase font-semibold text-slate-400">${esc(k.l)}</div><div class="font-mono text-3xl font-extrabold mt-1.5 ${k.c}">${k.v}</div></div>`).join('');
+
+        const q = (document.getElementById('hist-search').value || '').trim().toLowerCase(), sf = document.getElementById('hist-status-filter').value, pf = document.getElementById('hist-priority-filter').value;
+        const filtered = motors.filter(m => (sf === 'ALL' || m.estado === sf) && (pf === 'ALL' || m.prioridad === pf) && (!q || m.id.toLowerCase().includes(q) || m.cliente.toLowerCase().includes(q) || m.equipo.toLowerCase().includes(q) || m.serie.toLowerCase().includes(q)));
+        const tbody = document.getElementById('history-table-body');
+        if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500 text-xs">Sin registros.</td></tr>`; return; }
+        tbody.innerHTML = filtered.map(m => {
+          const pm = PRIORITIES[m.prioridad] || PRIORITIES.normal, isRep = m.estado === 'REPARADO', pc = Number(m.photoCount) || 0;
+          return `<tr class="hover:bg-[#161b22]/70 transition">
+            <td class="py-3 px-4 font-mono font-bold text-white whitespace-nowrap">${esc(m.id)}</td>
+            <td class="py-3 px-4"><div class="font-semibold text-slate-100">${esc(m.cliente)}</div><div class="text-xs text-slate-400">${esc(m.equipo)} <span class="text-slate-500 font-mono">· S/N ${esc(m.serie)}</span></div></td>
+            <td class="py-3 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${pm.badgeClass}">${esc(pm.short)}</span></td>
+            <td class="py-3 px-4 font-mono text-xs text-slate-300 whitespace-nowrap"><div>Ing: ${esc(m.fechaIngreso)}</div><div>Lím: ${esc(m.fechaLimite)}</div>${isRep ? `<div class="text-emerald-400">Cierre: ${esc(m.fechaCierre || '—')}</div>` : ''}</td>
+            <td class="py-3 px-4 whitespace-nowrap">${isRep ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${m.entregado ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'} border">${m.entregado ? 'REPARADO / ENTREGADO' : 'REPARADO'}</span>${m.entregado && m.fechaEntrega ? `<div class="text-[9px] font-mono text-cyan-400 mt-1">Entrega: ${esc(m.fechaEntrega)}</div>` : ''}` : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/15 text-blue-300 border border-blue-500/40">ACTIVO</span>`}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap"><div class="inline-flex items-center gap-1.5">
+              <button type="button" data-action="print-single" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-semibold">Imprimir QR</button>
+              <button type="button" data-action="photos" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-semibold">Fotos (${pc}/${MAX_PHOTOS_PER_MOTOR})</button>
+              <button type="button" data-action="toggle-status" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-xs font-semibold">${isRep ? 'Reactivar' : 'Marcar Reparado'}</button>
+              <button type="button" data-action="timeline" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-[#161b22] hover:bg-slate-700 border border-[#262f3d] text-slate-300 text-xs font-semibold">Bitácora</button>
+              <button type="button" data-action="delete-motor" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-semibold">Eliminar</button>
+            </div></td>
+          </tr>`;
+        }).join('');
+        wireMotorRowActions(tbody);
+      }
+
+      function wireMotorRowActions(c) {
+        c.querySelectorAll('[data-action]').forEach(btn => btn.addEventListener('click', () => {
+          const act = btn.dataset.action, id = btn.dataset.id;
+          if (act === 'print-single') openPrintStudio('single', id);
+          else if (act === 'photos') openPhotosModal(id);
+          else if (act === 'timeline') openTimelineModal(id);
+          else if (act === 'motor-status') openMotorStatusModal(id);
+          else if (act === 'delete-motor') openConfirmModal('Eliminar Motor', `¿Seguro que deseas eliminar ${id} y todas sus fotos?`, async () => { motors = motors.filter(m => m.id !== id); await deleteMotorFromCloud(id); renderActiveView(); showToast(`Motor ${id} eliminado.`, 'info'); });
+          else if (act === 'toggle-status') toggleMotorStatus(id);
+        }));
+      }
+
+      function openMotorStatusModal(id) {
+        const m = motors.find(x => x.id === id); if (!m) return;
+        document.getElementById('motor-status-modal-sub').textContent = `${m.id} · ${m.cliente} · ${m.equipo}`;
+        document.getElementById('motor-status-state').value = m.estado === 'DETENIDO' ? 'DETENIDO' : 'ACTIVO';
+        document.getElementById('motor-status-reason').value = m.detenidoRazon || '';
+        document.getElementById('motor-status-comment').value = m.detenidoComentario || '';
+        document.getElementById('motor-status-modal').classList.remove('hidden');
+      }
+
+      async function saveMotorStatus() {
+        const sub = document.getElementById('motor-status-modal-sub').textContent;
+        const id = sub.split(' · ')[0];
+        const m = motors.find(x => x.id === id); if (!m) return;
+        const state = document.getElementById('motor-status-state').value;
+        const reason = document.getElementById('motor-status-reason').value;
+        const comment = document.getElementById('motor-status-comment').value.trim();
+        if (state === 'DETENIDO' && !reason && !comment) {
+          showToast('Indica el motivo o agrega un comentario antes de detener el motor.', 'warning');
+          return;
+        }
+        m.estado = state;
+        m.detenidoRazon = state === 'DETENIDO' ? reason : '';
+        m.detenidoComentario = state === 'DETENIDO' ? comment : '';
+        m.detenidoFecha = state === 'DETENIDO' ? formatNowTimestamp() : '';
+        if (state === 'ACTIVO') {
+          m.entregado = false;
+          m.fechaEntrega = '';
+          if (m.etapas?.entrega?.status === 'finalizado') m.etapas.entrega.status = 'proceso';
+          if (m.etapas?.detallado?.status === 'finalizado') m.etapas.detallado.status = 'proceso';
+        }
+        m.historial = m.historial || [];
+        m.historial.push({
+          fecha: formatNowTimestamp(),
+          usuario: currentUser.username,
+          mensaje: state === 'DETENIDO'
+            ? `Motor DETENIDO / oculto de Pantalla TV. Motivo: ${reason || 'No especificado'}${comment ? ` — ${comment}` : ''}`
+            : 'Motor ACTIVADO y visible nuevamente en Pantalla TV.'
+        });
+        await syncMotorToCloud(m);
+        document.getElementById('motor-status-modal').classList.add('hidden');
+        renderActiveView();
+        showToast(state === 'DETENIDO' ? `Motor ${m.id} detenido y oculto de la Pantalla TV.` : `Motor ${m.id} activo nuevamente.`, state === 'DETENIDO' ? 'warning' : 'success');
+      }
+
+      async function toggleMotorStatus(id) {
+        const m = motors.find(x => x.id === id); if (!m) return;
+        const ts = formatNowTimestamp();
+        if (m.estado === 'REPARADO') {
+          m.estado = 'ACTIVO'; m.fechaCierre = ''; m.entregado = false; m.fechaEntrega = '';
+          if (m.etapas?.entrega) m.etapas.entrega.status = 'proceso';
+          if (m.etapas?.detallado) m.etapas.detallado.status = 'proceso';
+          m.historial.push({ fecha: ts, usuario: currentUser.username, mensaje: 'Motor reactivado desde Historial.' });
+          showToast(`Motor ${id} reactivado.`, 'info');
+        } else {
+          m.estado = 'REPARADO'; m.fechaCierre = toISODate(new Date()); m.entregado = false; m.fechaEntrega = '';
+          if (m.etapas?.detallado) m.etapas.detallado.status = 'finalizado';
+          m.historial.push({ fecha: ts, usuario: currentUser.username, mensaje: 'Motor marcado manualmente como REPARADO después de detallado.' });
+          showToast(`Motor ${id} marcado REPARADO.`, 'success');
+        }
+        await syncMotorToCloud(m); renderActiveView();
+      }
+
+      function exportMotorsCSV() {
+        const sh = STAGES.map(s => `${String(s.num).padStart(2, '0')}. ${s.name.replace(' / Luz Verde', '').replace(' y Compras', '')}`);
+        const sl = { pendiente: 'Pendiente', proceso: 'En proceso', detenido: 'Detenido', finalizado: 'Finalizado' };
+        const headers = ['Folio', 'Cliente', 'Marca y Modelo', 'Potencia', 'No. Serie', 'Prioridad', 'Estatus', 'Avance (%)', 'Fecha Ingreso', 'Fecha Límite', 'Fecha Salida', ...sh, 'Observaciones'];
+        const rows = motors.map(m => {
+          const { marcaModelo, potencia } = splitEquipoAndPotencia(m.equipo, m.potencia);
+          const pct = `${Math.round((countCompletedStages(m) / STAGES.length) * 100)}%`;
+          const notes = [];
+          STAGES.forEach(s => { const n = (m.etapas?.[s.key]?.nota || '').trim(); if (n) notes.push(`${String(s.num).padStart(2, '0')}. ${s.name}: ${n}`); });
+          return [m.id, m.cliente, marcaModelo, potencia, m.serie, (PRIORITIES[m.prioridad]?.label || m.prioridad).toUpperCase(), m.estado, pct, formatDateDMY(m.fechaIngreso), formatDateDMY(m.fechaLimite), m.estado === 'REPARADO' ? formatDateDMY(m.fechaCierre) : 'En curso', ...STAGES.map(s => sl[m.etapas?.[s.key]?.status || 'pendiente'] || 'Pendiente'), notes.length ? notes.join(' | ') : 'Sin observaciones'];
+        });
+        const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(c => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+        triggerBlobDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), 'TAVIMSA_Bitacora_Motores.csv');
+        showToast('Archivo TAVIMSA_Bitacora_Motores.csv descargado con 14 etapas.', 'success');
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* GALERÍA DE FOTOS (30 MÁX)                                           */
+      /* ------------------------------------------------------------------- */
+      function compressImageFileToDataURL(file, maxDim = 960, quality = 0.68) {
+        return new Promise((res, rej) => {
+          const rd = new FileReader();
+          rd.onerror = () => rej(new Error('Error leyendo archivo'));
+          rd.onload = (ev) => {
+            const img = new Image();
+            img.onerror = () => rej(new Error('Imagen no compatible'));
+            img.onload = () => {
+              let w = img.width, h = img.height;
+              if (w > maxDim || h > maxDim) { if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; } else { w = Math.round((w * maxDim) / h); h = maxDim; } }
+              const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+              const ctx = cv.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+              res(cv.toDataURL('image/jpeg', quality));
+            };
+            img.src = ev.target.result;
+          };
+          rd.readAsDataURL(file);
+        });
+      }
+      function getLocalMotorPhotos(id) { try { const a = JSON.parse(localStorage.getItem(STORAGE_KEYS.PHOTOS) || '{}'); return Array.isArray(a[id]) ? a[id] : []; } catch (e) { return []; } }
+      function setLocalMotorPhotos(id, list) { try { const a = JSON.parse(localStorage.getItem(STORAGE_KEYS.PHOTOS) || '{}'); a[id] = list; localStorage.setItem(STORAGE_KEYS.PHOTOS, JSON.stringify(a)); } catch (e) { showToast('Espacio local lleno.', 'warning'); } }
+      async function syncMotorPhotoCount(id, count) {
+        const m = motors.find(x => x.id === id); if (!m || (Number(m.photoCount) || 0) === count) return;
+        m.photoCount = count; saveMotors(false);
+        if (rtdb) try { await rtdb.ref(`tavimsa/motors/${safeRtdbKey(id)}/photoCount`).set(count); } catch (e) {}
+        renderActiveView();
+      }
+
+      function openPhotosModal(motorId) {
+        const m = motors.find(x => x.id === motorId); if (!m) return;
+        if (activePhotoRef) { try { activePhotoRef.off(); } catch (e) {} activePhotoRef = null; }
+        const perms = getUserPermissions(currentUser);
+        document.getElementById('photos-upload-bar').classList.toggle('hidden', !perms.canUploadPhotos);
+        activePhotoMotorId = motorId; activeMotorPhotos = getLocalMotorPhotos(motorId);
+        document.getElementById('photo-caption-input').value = '';
+        document.getElementById('photos-modal-title').textContent = `Fotos del Motor — ${m.id}`;
+        document.getElementById('photos-modal-sub').textContent = `${m.cliente} · ${m.equipo} · S/N ${m.serie}`;
+        document.getElementById('photos-modal').classList.remove('hidden');
+        if (rtdb) {
+          photosLoading = true; renderPhotosModalGrid();
+          const ref = rtdb.ref(`tavimsa/photos/${safeRtdbKey(motorId)}`);
+          activePhotoRef = ref;
+          ref.on('value', (snap) => {
+            photosLoading = false;
+            const val = snap.val();
+            activeMotorPhotos = (val && typeof val === 'object') ? Object.values(val).sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)) : [];
+            syncMotorPhotoCount(motorId, activeMotorPhotos.length);
+            renderPhotosModalGrid();
+          }, (err) => { photosLoading = false; renderPhotosModalGrid(); showToast(formatFirebaseErrorHelp(err), 'error'); });
+        } else { photosLoading = false; renderPhotosModalGrid(); }
+      }
+
+      function closePhotosModal() {
+        if (activePhotoRef) { try { activePhotoRef.off(); } catch (e) {} activePhotoRef = null; }
+        activePhotoMotorId = null; activeMotorPhotos = [];
+        document.getElementById('photos-modal').classList.add('hidden');
+      }
+
+      function renderPhotosModalGrid() {
+        const perms = getUserPermissions(currentUser), count = activeMotorPhotos.length;
+        const pill = document.getElementById('photos-count-pill'), btn = document.getElementById('btn-select-photos'), txt = document.getElementById('btn-select-photos-text'), grid = document.getElementById('photos-modal-grid');
+        pill.textContent = `${count} / ${MAX_PHOTOS_PER_MOTOR} fotos`;
+        pill.className = count >= MAX_PHOTOS_PER_MOTOR ? 'px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-red-500/20 text-red-300 border border-red-500/40' : 'px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40';
+        btn.disabled = count >= MAX_PHOTOS_PER_MOTOR || !perms.canUploadPhotos;
+        txt.textContent = count >= MAX_PHOTOS_PER_MOTOR ? `Límite de ${MAX_PHOTOS_PER_MOTOR} fotos alcanzado` : `Subir Imágenes (${MAX_PHOTOS_PER_MOTOR - count} disp.)`;
+        if (photosLoading) { grid.innerHTML = `<div class="py-12 text-center text-sm text-slate-400">Cargando galería...</div>`; return; }
+        if (!count) { grid.innerHTML = `<div class="py-12 px-4 text-center border border-dashed border-[#262f3d] rounded-2xl bg-[#161b22]/40"><p class="text-sm font-semibold text-slate-300">Aún no hay fotografías para este motor.</p></div>`; return; }
+        grid.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">${activeMotorPhotos.map(p => `
+          <div class="bg-[#161b22] border border-[#262f3d] rounded-xl overflow-hidden flex flex-col group">
+            <div class="relative aspect-square bg-[#090b0f] overflow-hidden cursor-pointer" data-view-photo="${esc(p.id)}">
+              <img src="${p.dataUrl}" loading="lazy" alt="${esc(p.caption || 'Foto')}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+            </div>
+            <div class="p-2.5 flex-1 flex flex-col justify-between gap-2">
+              <div><div class="text-xs font-semibold text-slate-200 truncate">${esc(p.caption || 'Sin descripción')}</div><div class="text-[10px] font-mono text-slate-500 mt-0.5">${esc(p.fecha || '')} · ${esc(p.usuario || '')}</div></div>
+              <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-[#262f3d]/70">
+                <button type="button" data-view-photo="${esc(p.id)}" class="flex-1 py-1 rounded-lg bg-[#090b0f] hover:bg-slate-800 text-slate-300 text-[11px] font-semibold">Ampliar</button>
+                ${perms.canDeletePhotos ? `<button type="button" data-del-photo="${esc(p.id)}" class="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white text-[11px] font-semibold">Eliminar</button>` : ''}
+              </div>
+            </div>
+          </div>`).join('')}</div>`;
+        grid.querySelectorAll('[data-view-photo]').forEach(el => el.addEventListener('click', () => {
+          const p = activeMotorPhotos.find(x => x.id === el.dataset.viewPhoto); if (!p) return;
+          document.getElementById('lightbox-img').src = p.dataUrl;
+          document.getElementById('lightbox-caption').textContent = p.caption || `Motor ${activePhotoMotorId}`;
+          document.getElementById('lightbox-meta').textContent = `${activePhotoMotorId} · ${p.fecha || ''} · ${p.usuario || ''}`;
+          const dl = document.getElementById('lightbox-download'); dl.href = p.dataUrl; dl.download = `TAVIMSA_${activePhotoMotorId}_${p.id}.jpg`;
+          document.getElementById('lightbox-modal').classList.remove('hidden');
+        }));
+        grid.querySelectorAll('[data-del-photo]').forEach(b => b.addEventListener('click', () => openConfirmModal('Eliminar Fotografía', '¿Deseas eliminar esta imagen?', async () => await deleteMotorPhoto(activePhotoMotorId, b.dataset.delPhoto))));
+      }
+
+      async function handlePhotoFilesSelected(fileList) {
+        if (!getUserPermissions(currentUser).canUploadPhotos) { showToast('Sin permiso para subir fotos.', 'error'); return; }
+        if (!activePhotoMotorId || !fileList?.length) return;
+        const rem = MAX_PHOTOS_PER_MOTOR - activeMotorPhotos.length;
+        if (rem <= 0) { showToast(`Límite de ${MAX_PHOTOS_PER_MOTOR} fotos alcanzado.`, 'warning'); return; }
+        const files = Array.from(fileList).slice(0, rem);
+        const ci = document.getElementById('photo-caption-input'), se = document.getElementById('photos-upload-status'), bs = document.getElementById('btn-select-photos'), cap = ci.value.trim();
+        se.classList.remove('hidden'); bs.disabled = true;
+        let ok = 0;
+        for (let i = 0; i < files.length; i++) {
+          se.textContent = `Subiendo ${i + 1} de ${files.length}...`;
+          try {
+            const dataUrl = await compressImageFileToDataURL(files[i], 960, 0.68);
+            const photoId = `PH_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            const obj = { id: photoId, caption: cap || files[i].name.replace(/\.[^.]+$/, ''), fecha: formatNowTimestamp(), createdAtMs: Date.now() + i, usuario: currentUser?.username || 'admin', dataUrl };
+            if (rtdb) await rtdb.ref(`tavimsa/photos/${safeRtdbKey(activePhotoMotorId)}/${photoId}`).set(obj);
+            else { activeMotorPhotos.unshift(obj); setLocalMotorPhotos(activePhotoMotorId, activeMotorPhotos); }
+            ok++;
+          } catch (e) { showToast(`Error en "${files[i].name}".`, 'error'); }
+        }
+        se.classList.add('hidden'); se.textContent = ''; ci.value = ''; bs.disabled = activeMotorPhotos.length >= MAX_PHOTOS_PER_MOTOR;
+        if (!rtdb) { await syncMotorPhotoCount(activePhotoMotorId, activeMotorPhotos.length); renderPhotosModalGrid(); }
+        if (ok) showToast(`${ok} foto(s) guardada(s).`, 'success');
+      }
+
+      async function deleteMotorPhoto(motorId, photoId) {
+        if (!getUserPermissions(currentUser).canDeletePhotos) { showToast('Sin permiso para eliminar fotos.', 'error'); return; }
+        if (rtdb) { try { await rtdb.ref(`tavimsa/photos/${safeRtdbKey(motorId)}/${safeRtdbKey(photoId)}`).remove(); showToast('Foto eliminada.', 'info'); } catch (e) { showToast(formatFirebaseErrorHelp(e), 'error'); } }
+        else { activeMotorPhotos = activeMotorPhotos.filter(p => p.id !== photoId); setLocalMotorPhotos(motorId, activeMotorPhotos); await syncMotorPhotoCount(motorId, activeMotorPhotos.length); renderPhotosModalGrid(); showToast('Foto eliminada.', 'info'); }
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* MODULE E: USUARIOS Y PERMISOS GRANULARES                            */
+      /* ------------------------------------------------------------------- */
+      function renderPermissionBuilder(containerEl, perms, prefix) {
+        const p = clonePerms(perms);
+        containerEl.innerHTML = `
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">1. Pantallas / Módulos Visibles</div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">${TAB_DEFS.map(t => `<label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#090b0f] border border-[#262f3d] cursor-pointer text-xs text-slate-200"><input type="checkbox" class="${prefix}-tab-cb accent-emerald-500 w-4 h-4" value="${t.id}" ${p.tabs.includes(t.id) ? 'checked' : ''} /><span>${esc(t.label)}</span></label>`).join('')}</div>
+          </div>
+          <div class="pt-3 border-t border-[#262f3d]">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-300">2. Etapas QR que puede modificar</div>
+              <div class="flex items-center gap-4 text-xs">
+                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="${prefix}-scan-mode" value="all" class="accent-emerald-500" ${p.scannerMode === 'all' ? 'checked' : ''} /><span>Todas (1 a 14)</span></label>
+                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="${prefix}-scan-mode" value="specific" class="accent-emerald-500" ${p.scannerMode === 'specific' ? 'checked' : ''} /><span>Solo seleccionadas</span></label>
+              </div>
+            </div>
+            <div id="${prefix}-stages-wrap" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 ${p.scannerMode === 'all' ? 'opacity-40 pointer-events-none' : ''}">${STAGES.map(s => `<label class="flex items-center gap-2 p-2 rounded-lg bg-[#090b0f] border border-[#262f3d] cursor-pointer text-[11px] text-slate-200"><input type="checkbox" class="${prefix}-stage-cb accent-amber-500 w-3.5 h-3.5" value="${s.key}" ${p.allowedStages.includes(s.key) ? 'checked' : ''} /><span class="truncate">${s.num}. ${esc(s.name)}</span></label>`).join('')}</div>
+          </div>
+          <div class="pt-3 border-t border-[#262f3d]">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">3. Permisos de Evidencia / Fotos</div>
+            <div class="flex flex-wrap gap-4 text-xs text-slate-200">
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#090b0f] border border-[#262f3d] cursor-pointer"><input type="checkbox" id="${prefix}-can-upload" class="accent-emerald-500 w-4 h-4" ${p.canUploadPhotos ? 'checked' : ''} /><span>Permitir Subir Imágenes</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#090b0f] border border-[#262f3d] cursor-pointer"><input type="checkbox" id="${prefix}-can-delete" class="accent-red-500 w-4 h-4" ${p.canDeletePhotos ? 'checked' : ''} /><span>Permitir Eliminar Imágenes</span></label>
+            </div>
+          </div>
+        `;
+        containerEl.querySelectorAll(`input[name="${prefix}-scan-mode"]`).forEach(r => r.addEventListener('change', () => {
+          const w = document.getElementById(`${prefix}-stages-wrap`), isAll = r.value === 'all' && r.checked;
+          w.classList.toggle('opacity-40', isAll); w.classList.toggle('pointer-events-none', isAll);
+        }));
+      }
+
+      function readPermissionBuilder(containerEl, prefix) {
+        const tabs = Array.from(containerEl.querySelectorAll(`.${prefix}-tab-cb:checked`)).map(c => c.value);
+        const modeEl = containerEl.querySelector(`input[name="${prefix}-scan-mode"]:checked`);
+        const scannerMode = modeEl ? modeEl.value : 'specific';
+        const allowedStages = scannerMode === 'all' ? STAGES.map(s => s.key) : Array.from(containerEl.querySelectorAll(`.${prefix}-stage-cb:checked`)).map(c => c.value);
+        return { tabs, scannerMode, allowedStages, canUploadPhotos: Boolean(document.getElementById(`${prefix}-can-upload`)?.checked), canDeletePhotos: Boolean(document.getElementById(`${prefix}-can-delete`)?.checked) };
+      }
+
+      function summarizePermissions(u) {
+        const p = getUserPermissions(u), out = [];
+        const tl = p.tabs.map(t => TAB_DEFS.find(d => d.id === t)?.label || t);
+        if (tl.length) out.push(`Vistas: ${tl.join(', ')}`);
+        if (p.tabs.includes('scanner')) out.push(p.scannerMode === 'all' ? 'QR: 14 etapas' : `QR: ${(p.allowedStages || []).map(k => STAGES.find(s => s.key === k)?.name || k).join(', ') || 'Ninguna'}`);
+        if (p.canUploadPhotos || p.canDeletePhotos) { const f = []; if (p.canUploadPhotos) f.push('Subir'); if (p.canDeletePhotos) f.push('Eliminar'); out.push(`Fotos: ${f.join(' + ')}`); }
+        return out.join(' · ') || 'Sin permisos';
+      }
+
+      function renderUsersModule() {
+        const nb = document.getElementById('new-user-perms-box');
+        if (nb && !nb.dataset.initialized) { nb.dataset.initialized = '1'; renderPermissionBuilder(nb, ROLE_TEMPLATES[document.getElementById('new-user-role').value].permissions, 'newp'); }
+        const tbody = document.getElementById('users-table-body');
+        tbody.innerHTML = users.map(u => {
+          const rm = ROLE_TEMPLATES[u.role] || ROLE_TEMPLATES.custom, isSelf = u.username === currentUser.username;
+          return `<tr class="hover:bg-[#161b22]/70 transition">
+            <td class="py-3 px-4 font-mono font-bold text-white whitespace-nowrap">${esc(u.username)} ${isSelf ? `<span class="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Tú</span>` : ''}</td>
+            <td class="py-3 px-4 text-slate-200 whitespace-nowrap">${esc(u.nombre || u.username)}</td>
+            <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${rm.badge}">${esc(rm.label)}</span><div class="text-[11px] text-slate-400 mt-1">${esc(summarizePermissions(u))}</div></td>
+            <td class="py-3 px-4 text-right whitespace-nowrap"><div class="inline-flex gap-1.5">
+              <button type="button" data-user-perms="${esc(u.username)}" class="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-xs font-semibold">Permisos</button>
+              <button type="button" data-user-pass="${esc(u.username)}" class="px-3 py-1.5 rounded-lg bg-[#161b22] hover:bg-slate-700 border border-[#262f3d] text-xs font-semibold">Contraseña</button>
+              <button type="button" data-user-del="${esc(u.username)}" class="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-semibold">Eliminar</button>
+            </div></td>
+          </tr>`;
+        }).join('');
+
+        tbody.querySelectorAll('[data-user-perms]').forEach(b => b.addEventListener('click', () => {
+          const t = users.find(u => u.username === b.dataset.userPerms); if (!t) return;
+          editingPermsUsername = t.username;
+          document.getElementById('edit-perms-title').textContent = `Permisos — ${t.username}`;
+          document.getElementById('edit-perms-sub').textContent = 'Configura pantallas, etapas QR y permisos de fotos.';
+          document.getElementById('edit-perms-name').value = t.nombre || t.username;
+          document.getElementById('edit-perms-role').value = ROLE_TEMPLATES[t.role] ? t.role : 'custom';
+          renderPermissionBuilder(document.getElementById('edit-perms-box'), getUserPermissions(t), 'editp');
+          document.getElementById('edit-perms-modal').classList.remove('hidden');
+        }));
+        tbody.querySelectorAll('[data-user-pass]').forEach(b => b.addEventListener('click', () => { passwordChangeTargetUsername = b.dataset.userPass; document.getElementById('pass-modal-user').textContent = `Usuario: ${passwordChangeTargetUsername}`; document.getElementById('pass-modal-new').value = ''; document.getElementById('password-modal').classList.remove('hidden'); }));
+        tbody.querySelectorAll('[data-user-del]').forEach(b => b.addEventListener('click', () => {
+          const tgt = b.dataset.userDel;
+          if (tgt === currentUser.username) { showToast('No puedes eliminar tu propio usuario.', 'warning'); return; }
+          const tu = users.find(u => u.username === tgt);
+          if (tu?.role === 'admin' && users.filter(u => u.role === 'admin').length <= 1) { showToast('No se puede eliminar al último Administrador.', 'warning'); return; }
+          openConfirmModal('Eliminar Usuario', `¿Confirmas eliminar a "${tgt}"?`, async () => { users = users.filter(u => u.username !== tgt); await deleteUserFromCloud(tgt); renderUsersModule(); showToast(`Usuario "${tgt}" eliminado.`, 'info'); });
+        }));
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* PRINT STUDIO                                                        */
+      /* ------------------------------------------------------------------- */
+      function getActiveMotorsForBatch() { return motors.filter(m => m.estado === 'ACTIVO'); }
+      function openPrintStudio(mode = 'batch', pre = null) {
+        printStudio.isOpen = true; printStudio.mode = mode === 'single' ? 'single' : 'batch'; printStudio.currentPage = 1;
+        const act = getActiveMotorsForBatch(); printStudio.selectedBatchIds = new Set(act.map(m => m.id));
+        if (pre && motors.some(m => m.id === pre)) printStudio.singleMotorId = pre;
+        else if (!printStudio.singleMotorId || !motors.some(m => m.id === printStudio.singleMotorId)) printStudio.singleMotorId = act[0]?.id || motors[0]?.id || '';
+        if (mode === 'single') printStudio.singleCopies = 1;
+        document.getElementById('print-studio-modal').classList.remove('hidden'); renderPrintStudio();
+      }
+      function closePrintStudio() { printStudio.isOpen = false; document.getElementById('print-studio-modal').classList.add('hidden'); }
+      function getPrintQueueItems() {
+        if (printStudio.mode === 'batch') return getActiveMotorsForBatch().filter(m => printStudio.selectedBatchIds.has(m.id));
+        const m = motors.find(x => x.id === printStudio.singleMotorId); if (!m) return [];
+        return Array.from({ length: Math.max(1, Math.min(printStudio.perPage, parseInt(printStudio.singleCopies, 10) || 1)) }, () => m);
+      }
+      function getPaginatedPrintPages() { const items = getPrintQueueItems(), pp = printStudio.perPage; if (!items.length) return [[]]; const p = []; for (let i = 0; i < items.length; i += pp) p.push(items.slice(i, i + pp)); return p; }
+
+      function renderPrintStudio() {
+        const isB = printStudio.mode === 'batch';
+        document.getElementById('ps-mode-batch').className = isB ? 'py-2.5 px-3 rounded-lg text-xs font-bold bg-emerald-600 text-white' : 'py-2.5 px-3 rounded-lg text-xs font-bold text-slate-400';
+        document.getElementById('ps-mode-single').className = !isB ? 'py-2.5 px-3 rounded-lg text-xs font-bold bg-emerald-600 text-white' : 'py-2.5 px-3 rounded-lg text-xs font-bold text-slate-400';
+        document.getElementById('ps-batch-panel').classList.toggle('hidden', !isB);
+        document.getElementById('ps-single-panel').classList.toggle('hidden', isB);
+
+        const act = getActiveMotorsForBatch(), cl = document.getElementById('ps-active-checklist');
+        document.getElementById('ps-batch-count').textContent = `${printStudio.selectedBatchIds.size} / ${act.length} sel.`;
+        cl.innerHTML = !act.length ? `<div class="p-3 rounded-xl bg-[#161b22] text-xs text-slate-400 text-center">Sin motores activos.</div>` : act.map(m => {
+          const chk = printStudio.selectedBatchIds.has(m.id), pm = PRIORITIES[m.prioridad] || PRIORITIES.normal;
+          return `<label class="flex items-center gap-2.5 p-2 rounded-xl border cursor-pointer ${chk ? 'bg-emerald-500/10 border-emerald-500/40' : 'bg-[#161b22] border-[#262f3d]'}"><input type="checkbox" class="ps-batch-cb accent-emerald-500 w-4 h-4" value="${esc(m.id)}" ${chk ? 'checked' : ''} /><span class="w-2 h-2 rounded-full shrink-0 ${pm.dotClass}"></span><div class="min-w-0 flex-1"><div class="flex justify-between"><span class="font-mono text-xs font-bold text-white">${esc(m.id)}</span><span class="text-[10px] font-mono text-slate-400">${esc(m.fechaLimite)}</span></div><div class="text-[11px] text-slate-400 truncate">${esc(m.cliente)} · ${esc(m.equipo)}</div></div></label>`;
+        }).join('');
+        cl.querySelectorAll('.ps-batch-cb').forEach(cb => cb.addEventListener('change', () => { if (cb.checked) printStudio.selectedBatchIds.add(cb.value); else printStudio.selectedBatchIds.delete(cb.value); printStudio.currentPage = 1; renderPrintStudio(); }));
+
+        const ss = document.getElementById('ps-single-select'), ao = motors.filter(m => m.estado === 'ACTIVO'), ro = motors.filter(m => m.estado !== 'ACTIVO');
+        ss.innerHTML = `${ao.length ? `<optgroup label="Activos">${ao.map(m => `<option value="${esc(m.id)}" ${m.id === printStudio.singleMotorId ? 'selected' : ''}>${esc(m.id)} — ${esc(m.cliente)}</option>`).join('')}</optgroup>` : ''}${ro.length ? `<optgroup label="Reparados">${ro.map(m => `<option value="${esc(m.id)}" ${m.id === printStudio.singleMotorId ? 'selected' : ''}>${esc(m.id)} — ${esc(m.cliente)} [REP]</option>`).join('')}</optgroup>` : ''}`;
+        if (printStudio.singleCopies > printStudio.perPage) printStudio.singleCopies = printStudio.perPage;
+        if (printStudio.singleCopies < 1) printStudio.singleCopies = 1;
+        const ci = document.getElementById('ps-copies-input'); ci.max = printStudio.perPage; ci.value = printStudio.singleCopies;
+        document.getElementById('ps-copies-hint').textContent = `${printStudio.singleCopies} de ${printStudio.perPage}`;
+
+        const lg = document.getElementById('ps-layout-grid');
+        lg.innerHTML = [1, 2, 3, 4, 6, 8, 10].map(n => `<button type="button" data-per-page="${n}" class="py-2 px-1.5 rounded-xl border text-center ${printStudio.perPage === n ? 'bg-emerald-600/25 border-emerald-400 text-white' : 'bg-[#161b22] border-[#262f3d] text-slate-300'}"><div class="font-mono text-base font-extrabold leading-none">${n}</div><div class="text-[10px] mt-1">${PRINT_LAYOUTS[n].tag}</div></button>`).join('');
+        lg.querySelectorAll('[data-per-page]').forEach(b => b.addEventListener('click', () => { printStudio.perPage = parseInt(b.dataset.perPage, 10); printStudio.currentPage = 1; renderPrintStudio(); }));
+
+        const pages = getPaginatedPrintPages(), tot = getPrintQueueItems().length;
+        if (printStudio.currentPage > pages.length) printStudio.currentPage = pages.length;
+        document.getElementById('ps-preview-summary').textContent = `${tot} marbete(s) · ${pages.length} hoja(s) Carta`;
+        document.getElementById('ps-page-indicator').textContent = `Hoja ${printStudio.currentPage} de ${pages.length}`;
+        document.getElementById('ps-prev-page').disabled = printStudio.currentPage <= 1;
+        document.getElementById('ps-next-page').disabled = printStudio.currentPage >= pages.length;
+
+        const pv = document.getElementById('ps-letter-preview'), lay = PRINT_LAYOUTS[printStudio.perPage], pi = pages[printStudio.currentPage - 1] || [];
+        pv.style.display = 'grid'; pv.style.gridTemplateColumns = `repeat(${lay.cols}, minmax(0, 1fr))`; pv.style.gridTemplateRows = `repeat(${lay.rows}, minmax(0, 1fr))`; pv.style.gap = '1.8%';
+        let html = '';
+        for (let i = 0; i < printStudio.perPage; i++) html += pi[i] ? buildPreviewTagHTML(pi[i], printStudio.perPage, false) : `<div class="border border-dashed border-slate-200 rounded-md flex items-center justify-center bg-slate-50/50"><span class="text-[10px] text-slate-300">Libre</span></div>`;
+        pv.innerHTML = html;
+      }
+
+      function buildPreviewTagHTML(motor, perPage, forPrint) {
+        const pm = PRIORITIES[motor.prioridad] || PRIORITIES.normal, lay = PRINT_LAYOUTS[perPage], qr = getQRDataURL(motor.id, 380);
+        const sm = {
+          1: { h: 'text-xl px-5 py-3', p: 'text-sm px-3 py-1', f: 'text-4xl', m: 'text-base', q: 'w-[56%] max-w-[270px]', pad: 'p-5', g: 'gap-4' },
+          2: { h: 'text-base px-4 py-2', p: 'text-xs px-2.5 py-0.5', f: 'text-3xl', m: 'text-sm', q: 'w-[36%] max-w-[180px]', pad: 'p-4', g: 'gap-4' },
+          3: { h: 'text-sm px-3.5 py-1.5', p: 'text-[10px] px-2 py-0.5', f: 'text-2xl', m: 'text-xs', q: 'w-[28%] max-w-[130px]', pad: 'p-3', g: 'gap-3' },
+          4: { h: 'text-xs px-3 py-1.5', p: 'text-[9px] px-2 py-0.5', f: 'text-xl', m: 'text-[11px]', q: 'w-[56%] max-w-[140px]', pad: 'p-2.5', g: 'gap-2' },
+          6: { h: 'text-[11px] px-2.5 py-1', p: 'text-[8px] px-1.5 py-0.5', f: 'text-base', m: 'text-[10px]', q: 'w-[42%] max-w-[100px]', pad: 'p-2', g: 'gap-2' },
+          8: { h: 'text-[10px] px-2 py-0.5', p: 'text-[7px] px-1.5 py-0.5', f: 'text-sm', m: 'text-[9px]', q: 'w-[36%] max-w-[82px]', pad: 'p-1.5', g: 'gap-1.5' },
+          10: { h: 'text-[9px] px-2 py-0.5', p: 'text-[7px] px-1 py-0.5', f: 'text-xs', m: 'text-[8px]', q: 'w-[33%] max-w-[68px]', pad: 'p-1.5', g: 'gap-1.5' }
+        }[perPage];
+        const body = lay.orient === 'vertical'
+          ? `<div class="flex-1 flex flex-col items-center justify-center text-center ${sm.pad} ${sm.g} min-h-0 overflow-hidden"><div class="${sm.q} aspect-square bg-white p-1 border border-slate-200 rounded shrink-0 flex items-center justify-center"><img src="${qr}" class="w-full h-full object-contain" /></div><div class="w-full min-w-0"><div class="font-mono font-extrabold text-slate-950 leading-none ${sm.f}">${esc(motor.id)}</div><div class="font-bold text-slate-900 truncate mt-1 ${sm.m}">${esc(motor.cliente)}</div><div class="text-slate-700 truncate ${sm.m}">${esc(motor.equipo)}</div><div class="text-slate-500 font-mono truncate ${sm.m}">S/N: ${esc(motor.serie)}</div><div class="mt-1 inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-300 font-mono font-bold text-slate-800 ${sm.m}">Entrega: ${esc(motor.fechaLimite)}</div></div></div>`
+          : `<div class="flex-1 flex items-center ${sm.pad} ${sm.g} min-h-0 overflow-hidden"><div class="${sm.q} aspect-square bg-white p-0.5 border border-slate-200 rounded shrink-0 flex items-center justify-center"><img src="${qr}" class="w-full h-full object-contain" /></div><div class="flex-1 min-w-0 text-left space-y-0.5"><div class="font-mono font-extrabold text-slate-950 leading-none truncate ${sm.f}">${esc(motor.id)}</div><div class="font-bold text-slate-900 truncate leading-tight ${sm.m}">${esc(motor.cliente)}</div><div class="text-slate-700 truncate leading-tight ${sm.m}">${esc(motor.equipo)}</div><div class="text-slate-500 font-mono truncate leading-tight ${sm.m}">S/N: ${esc(motor.serie)}</div><div class="font-mono font-bold text-slate-900 truncate leading-tight ${sm.m}">Lím: ${esc(motor.fechaLimite)}</div></div></div>`;
+        return `<div class="${forPrint ? 'print-tag-card' : 'border border-dashed border-slate-400 rounded-md overflow-hidden flex flex-col bg-white min-h-0'}"><div class="flex items-center justify-between bg-slate-900 text-white shrink-0 ${sm.h}" style="background:#0f172a;color:#fff;"><span class="font-extrabold tracking-widest">TAVIMSA</span><span class="rounded font-bold uppercase ${sm.p}" style="background:${pm.hex};color:#fff;">${esc(pm.short)}</span></div>${body}</div>`;
+      }
+
+      function downloadLetterPDF() {
+        const items = getPrintQueueItems(); if (!items.length) { showToast('Selecciona al menos un motor.', 'warning'); return; }
+        if (!window.jspdf?.jsPDF) { showToast('jsPDF no disponible.', 'error'); return; }
+        try {
+          const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+          const pw = 215.9, ph = 279.4, mg = 8, gp = 4, lay = PRINT_LAYOUTS[printStudio.perPage], cw = (pw - mg * 2 - gp * (lay.cols - 1)) / lay.cols, ch = (ph - mg * 2 - gp * (lay.rows - 1)) / lay.rows, pages = getPaginatedPrintPages();
+          const hexRgb = h => { const c = h.replace('#', ''); return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)]; };
+          const trunc = (t, mw) => { let s = String(t || ''); if (doc.getTextWidth(s) <= mw) return s; while (s.length > 2 && doc.getTextWidth(s + '...') > mw) s = s.slice(0, -1); return s + '...'; };
+          pages.forEach((pi, pIdx) => {
+            if (pIdx > 0) doc.addPage('letter', 'portrait');
+            pi.forEach((m, si) => {
+              const col = si % lay.cols, row = Math.floor(si / lay.cols), x = mg + col * (cw + gp), y = mg + row * (ch + gp), pm = PRIORITIES[m.prioridad] || PRIORITIES.normal, [r, g, b] = hexRgb(pm.hex);
+              doc.setDrawColor(100, 116, 139); doc.setLineWidth(0.35); doc.setLineDashPattern?.([2, 1.5], 0); doc.roundedRect(x, y, cw, ch, 2.2, 2.2, 'S'); doc.setLineDashPattern?.([], 0);
+              const hh = Math.max(7, Math.min(14, ch * 0.14)); doc.setFillColor(15, 23, 42); doc.rect(x + 0.2, y + 0.2, cw - 0.4, hh, 'F');
+              doc.setFont('helvetica', 'bold'); doc.setFontSize(Math.max(8, Math.min(15, hh * 1.1))); doc.setTextColor(255, 255, 255); doc.text('TAVIMSA', x + 3, y + hh * 0.68);
+              doc.setFontSize(Math.max(5.8, Math.min(9.5, hh * 0.65)));
+              const plw = Math.min(cw * 0.50, doc.getTextWidth(pm.short) + 4.5), plh = hh * 0.64, plx = x + cw - plw - 2.5, ply = y + (hh - plh) / 2;
+              doc.setFillColor(r, g, b); doc.roundedRect(plx, ply, plw, plh, 1.2, 1.2, 'F'); doc.setTextColor(255, 255, 255); doc.text(pm.short, plx + plw / 2, ply + plh * 0.72, { align: 'center' });
+              const bx = x + 3, by = y + hh + 2.5, bw = cw - 6, bh = ch - hh - 5, qr = getQRDataURL(m.id, 420);
+              if (lay.orient === 'vertical') {
+                const qs = Math.min(bw * 0.72, bh * 0.52), qx = x + (cw - qs) / 2, qy = by + 1; if (qr) doc.addImage(qr, 'PNG', qx, qy, qs, qs);
+                let ty = qy + qs + (printStudio.perPage === 1 ? 14 : 7), fp = printStudio.perPage === 1 ? 30 : 16, ip = printStudio.perPage === 1 ? 14 : 8.5, ls = printStudio.perPage === 1 ? 9 : 4.8;
+                doc.setFont('courier', 'bold'); doc.setFontSize(fp); doc.setTextColor(15, 23, 42); doc.text(m.id, x + cw / 2, ty, { align: 'center' });
+                ty += ls * 1.15; doc.setFont('helvetica', 'bold'); doc.setFontSize(ip); doc.text(trunc(m.cliente, bw), x + cw / 2, ty, { align: 'center' });
+                ty += ls; doc.setFont('helvetica', 'normal'); doc.setTextColor(51, 65, 85); doc.text(trunc(m.equipo, bw), x + cw / 2, ty, { align: 'center' });
+                ty += ls; doc.setFont('courier', 'normal'); doc.setTextColor(71, 85, 105); doc.text(trunc(`S/N: ${m.serie}`, bw), x + cw / 2, ty, { align: 'center' });
+                ty += ls * 1.05; doc.setFont('courier', 'bold'); doc.setTextColor(15, 23, 42); doc.text(`Entrega: ${m.fechaLimite}`, x + cw / 2, ty, { align: 'center' });
+              } else {
+                const qs = Math.min(bh * 0.94, bw * 0.42), qx = bx, qy = by + (bh - qs) / 2; if (qr) doc.addImage(qr, 'PNG', qx, qy, qs, qs);
+                const ix = qx + qs + 3.5, iw = bw - qs - 3.5, fp = Math.max(10, Math.min(24, bh * 0.25)), mp = Math.max(6.8, Math.min(12.5, bh * 0.135)), sp = Math.max(6.2, Math.min(10.5, bh * 0.115)), st = Math.max(3.6, Math.min(8.5, bh * 0.165));
+                let cy = by + Math.max(4.5, (bh - st * 4.4) / 2 + st * 0.7);
+                doc.setFont('courier', 'bold'); doc.setFontSize(fp); doc.setTextColor(15, 23, 42); doc.text(trunc(m.id, iw), ix, cy);
+                cy += st * 1.1; doc.setFont('helvetica', 'bold'); doc.setFontSize(mp); doc.text(trunc(m.cliente, iw), ix, cy);
+                cy += st * 0.92; doc.setFont('helvetica', 'normal'); doc.setFontSize(sp); doc.setTextColor(51, 65, 85); doc.text(trunc(m.equipo, iw), ix, cy);
+                cy += st * 0.88; doc.setFont('courier', 'normal'); doc.setTextColor(71, 85, 105); doc.text(trunc(`S/N: ${m.serie}`, iw), ix, cy);
+                cy += st * 0.92; doc.setFont('courier', 'bold'); doc.setTextColor(15, 23, 42); doc.text(trunc(`Entrega: ${m.fechaLimite}`, iw), ix, cy);
+              }
+            });
+          });
+          const fn = printStudio.mode === 'single' ? `TAVIMSA_Marbete_${printStudio.singleMotorId}.pdf` : 'TAVIMSA_Marbetes_QR.pdf';
+          doc.save(fn); showToast(`PDF descargado: ${fn}`, 'success');
+        } catch (e) { showToast('Error generando PDF.', 'error'); }
+      }
+
+      function executeDirectPrint() {
+        if (!getPrintQueueItems().length) { showToast('Selecciona al menos un motor.', 'warning'); return; }
+        const lay = PRINT_LAYOUTS[printStudio.perPage], pages = getPaginatedPrintPages();
+        document.getElementById('print-sheet-container').innerHTML = pages.map(pi => `<div class="print-letter-page" style="grid-template-columns:repeat(${lay.cols},1fr);grid-template-rows:repeat(${lay.rows},1fr);">${Array.from({ length: printStudio.perPage }, (_, i) => pi[i] ? buildPreviewTagHTML(pi[i], printStudio.perPage, true) : '<div></div>').join('')}</div>`).join('');
+        setTimeout(() => { try { window.print(); } catch (e) { showToast('Usa "Descargar PDF".', 'warning'); } }, 120);
+      }
+
+      async function downloadLetterPNG() {
+        const pi = getPaginatedPrintPages()[printStudio.currentPage - 1] || [];
+        if (!pi.length) { showToast('Selecciona al menos un motor.', 'warning'); return; }
+        try {
+          const W = 1700, H = 2200, mg = 64, gp = 32, lay = PRINT_LAYOUTS[printStudio.perPage], cw = (W - mg * 2 - gp * (lay.cols - 1)) / lay.cols, ch = (H - mg * 2 - gp * (lay.rows - 1)) / lay.rows;
+          const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+          const loadImg = s => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = s; });
+          const trunc = (t, mw) => { let s = String(t || ''); if (ctx.measureText(s).width <= mw) return s; while (s.length > 2 && ctx.measureText(s + '...').width > mw) s = s.slice(0, -1); return s + '...'; };
+          for (let i = 0; i < pi.length; i++) {
+            const m = pi[i], col = i % lay.cols, row = Math.floor(i / lay.cols), x = mg + col * (cw + gp), y = mg + row * (ch + gp), pm = PRIORITIES[m.prioridad] || PRIORITIES.normal;
+            ctx.save(); ctx.strokeStyle = '#64748b'; ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.strokeRect(x, y, cw, ch); ctx.restore();
+            const hh = Math.max(54, Math.min(110, ch * 0.14)); ctx.fillStyle = '#0f172a'; ctx.fillRect(x + 2, y + 2, cw - 4, hh);
+            ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(hh * 0.45)}px Inter, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('TAVIMSA', x + 22, y + 2 + hh / 2);
+            ctx.font = `700 ${Math.round(hh * 0.30)}px Inter, sans-serif`;
+            const plw = Math.min(cw * 0.50, ctx.measureText(pm.short).width + 32), plh = hh * 0.62, plx = x + cw - plw - 18, ply = y + 2 + (hh - plh) / 2;
+            ctx.fillStyle = pm.hex; ctx.fillRect(plx, ply, plw, plh); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(pm.short, plx + plw / 2, ply + plh / 2 + 1);
+            const bx = x + 24, by = y + hh + 20, bw = cw - 48, bh = ch - hh - 40, qi = await loadImg(getQRDataURL(m.id, 480));
+            if (lay.orient === 'vertical') {
+              const qs = Math.min(bw * 0.72, bh * 0.52), qx = x + (cw - qs) / 2, qy = by + 12; if (qi) ctx.drawImage(qi, qx, qy, qs, qs);
+              const cx = x + cw / 2; let ty = qy + qs + (printStudio.perPage === 1 ? 95 : 52), fs = printStudio.perPage === 1 ? 102 : 52, ms = printStudio.perPage === 1 ? 46 : 28, st = printStudio.perPage === 1 ? 66 : 38;
+              ctx.textAlign = 'center'; ctx.fillStyle = '#0f172a'; ctx.font = `800 ${fs}px monospace`; ctx.fillText(m.id, cx, ty);
+              ty += st * 1.2; ctx.font = `700 ${ms}px Inter, sans-serif`; ctx.fillText(trunc(m.cliente, bw), cx, ty);
+              ty += st; ctx.fillStyle = '#334155'; ctx.font = `500 ${ms}px Inter, sans-serif`; ctx.fillText(trunc(m.equipo, bw), cx, ty);
+              ty += st; ctx.fillStyle = '#475569'; ctx.font = `500 ${Math.round(ms * 0.9)}px monospace`; ctx.fillText(trunc(`S/N: ${m.serie}`, bw), cx, ty);
+              ty += st * 1.05; ctx.fillStyle = '#0f172a'; ctx.font = `700 ${Math.round(ms * 0.95)}px monospace`; ctx.fillText(`Entrega: ${m.fechaLimite}`, cx, ty);
+            } else {
+              const qs = Math.min(bh * 0.92, bw * 0.42), qx = bx, qy = by + (bh - qs) / 2; if (qi) ctx.drawImage(qi, qx, qy, qs, qs);
+              const tx = qx + qs + 28, tw = bw - qs - 28, fs = Math.max(30, Math.min(82, Math.round(bh * 0.24))), ms = Math.max(21, Math.min(44, Math.round(bh * 0.135))), ss = Math.max(19, Math.min(36, Math.round(bh * 0.115))), st = Math.max(28, Math.min(68, Math.round(bh * 0.17)));
+              let ty = by + Math.max(30, (bh - st * 4.2) / 2 + st * 0.5);
+              ctx.textAlign = 'left'; ctx.fillStyle = '#0f172a'; ctx.font = `800 ${fs}px monospace`; ctx.fillText(trunc(m.id, tw), tx, ty);
+              ty += st * 1.15; ctx.font = `700 ${ms}px Inter, sans-serif`; ctx.fillText(trunc(m.cliente, tw), tx, ty);
+              ty += st * 0.92; ctx.fillStyle = '#334155'; ctx.font = `500 ${ss}px Inter, sans-serif`; ctx.fillText(trunc(m.equipo, tw), tx, ty);
+              ty += st * 0.9; ctx.fillStyle = '#475569'; ctx.font = `500 ${ss}px monospace`; ctx.fillText(trunc(`S/N: ${m.serie}`, tw), tx, ty);
+              ty += st * 0.95; ctx.fillStyle = '#0f172a'; ctx.font = `700 ${ss}px monospace`; ctx.fillText(trunc(`Entrega: ${m.fechaLimite}`, tw), tx, ty);
+            }
+          }
+          cv.toBlob(b => { if (b) { triggerBlobDownload(b, `TAVIMSA_Hoja_Carta_P${printStudio.currentPage}.png`); showToast('PNG descargado.', 'success'); } }, 'image/png');
+        } catch (e) { showToast('Error generando PNG.', 'error'); }
+      }
+
+      function triggerBlobDownload(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 500); }
+
+      function openTimelineModal(motorId) {
+        const m = motors.find(x => x.id === motorId); if (!m) return;
+        document.getElementById('timeline-modal-title').textContent = `Bitácora — ${m.id}`;
+        document.getElementById('timeline-modal-sub').textContent = `${m.cliente} · ${m.equipo} · S/N ${m.serie}`;
+        document.getElementById('timeline-modal-body').innerHTML = `
+          <div><h4 class="text-xs font-bold uppercase text-slate-400 mb-2">Historial Cronológico</h4><div class="space-y-2">${(m.historial || []).slice().reverse().map(h => `<div class="p-3 rounded-xl bg-[#161b22] border border-[#262f3d] text-xs"><div class="text-slate-200">${esc(h.mensaje)}</div><div class="text-[10px] font-mono text-slate-500 mt-1">${esc(h.fecha)} · ${esc(h.usuario)}</div></div>`).join('') || '<div class="text-xs text-slate-500">Sin registros.</div>'}</div></div>`;
+        document.getElementById('timeline-modal').classList.remove('hidden');
+      }
+
+      function openConfirmModal(t, msg, cb) {
+        document.getElementById('confirm-modal-title').textContent = t;
+        document.getElementById('confirm-modal-message').textContent = msg;
+        pendingConfirmCallback = cb;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* EVENT WIRING                                                        */
+      /* ------------------------------------------------------------------- */
+      function wireEvents() {
+        window.addEventListener('afterprint', () => { const pc = document.getElementById('print-sheet-container'); if (pc) pc.innerHTML = ''; });
+        document.getElementById('btn-retry-cloud').addEventListener('click', connectFirebaseRealtime);
+        document.getElementById('toggle-login-pass').addEventListener('click', () => { const i = document.getElementById('login-password'); i.type = i.type === 'password' ? 'text' : 'password'; });
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const un = document.getElementById('login-username').value.trim().toLowerCase(), pw = document.getElementById('login-password').value, err = document.getElementById('login-error');
+          err.classList.add('hidden');
+          const hashed = await hashPassword(pw);
+          const found = users.find(u => u.username.toLowerCase() === un && u.passwordHash === hashed);
+          if (!found) { err.textContent = 'Usuario o contraseña incorrectos.'; err.classList.remove('hidden'); return; }
+          sessionStorage.setItem(STORAGE_KEYS.TAB_SESSION, '1');
+          currentUser = found; localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({ username: found.username, activeTab: getDefaultTabForUser(found), lastActivity: Date.now() })); enterApp();
+        });
+
+        document.getElementById('btn-logout').addEventListener('click', logout);
+        document.getElementById('btn-tv-fullscreen').addEventListener('click', enterTVFullscreen);
+        document.getElementById('btn-exit-tv-fullscreen').addEventListener('click', exitTVFullscreen);
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            if (!document.getElementById('lightbox-modal').classList.contains('hidden')) document.getElementById('lightbox-modal').classList.add('hidden');
+            else if (!document.getElementById('photos-modal').classList.contains('hidden')) closePhotosModal();
+            else if (!document.getElementById('edit-perms-modal').classList.contains('hidden')) document.getElementById('edit-perms-modal').classList.add('hidden');
+            else if (printStudio.isOpen) closePrintStudio();
+            else if (document.body.classList.contains('tv-fullscreen-active')) exitTVFullscreen();
+          }
+        });
+
+        document.getElementById('btn-start-camera').addEventListener('click', () => startCameraScanner());
+        document.getElementById('btn-stop-camera').addEventListener('click', () => stopCameraScanner());
+        document.getElementById('qr-camera-select').addEventListener('change', (e) => { if (cameraRunning) startCameraScanner(e.target.value); });
+        document.getElementById('btn-scan-file').addEventListener('click', () => document.getElementById('qr-file-input').click());
+        document.getElementById('qr-file-input').addEventListener('change', (e) => { const f = e.target.files?.[0]; if (f) scanQRFromImageFile(f); e.target.value = ''; });
+        document.getElementById('manual-folio-form').addEventListener('submit', (e) => { e.preventDefault(); openScannedMotor(document.getElementById('manual-folio-input').value); });
+
+        document.getElementById('photos-tab-search').addEventListener('input', renderPhotosTabModule);
+        document.getElementById('photos-tab-status-filter').addEventListener('change', renderPhotosTabModule);
+
+        document.getElementById('btn-open-batch-print').addEventListener('click', () => openPrintStudio('batch'));
+        document.querySelectorAll('.quick-date-btn').forEach(b => b.addEventListener('click', () => { document.getElementById('rec-fecha-limite').value = addDaysISO(parseInt(b.dataset.quickDays, 10)); }));
+        document.getElementById('btn-reset-reception').addEventListener('click', () => setTimeout(() => { document.getElementById('rec-folio').value = getNextFolio(); document.getElementById('rec-fecha-limite').value = addDaysISO(5); }, 0));
+
+        document.getElementById('reception-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const id = document.getElementById('rec-folio').value.trim().toUpperCase();
+          if (motors.some(m => m.id.toUpperCase() === id)) { showToast(`El folio ${id} ya existe.`, 'error'); return; }
+          const cliente = document.getElementById('rec-cliente').value.trim(), equipo = document.getElementById('rec-equipo').value.trim(), serie = document.getElementById('rec-serie').value.trim(), prioridad = document.getElementById('rec-prioridad').value, fechaLimite = document.getElementById('rec-fecha-limite').value, nowTs = formatNowTimestamp();
+          const nm = {
+            id, cliente, equipo, serie, prioridad, fechaIngreso: toISODate(new Date()), fechaLimite, estado: 'ACTIVO', fechaCierre: '', photoCount: 0,
+            detenidoRazon: '', detenidoComentario: '', detenidoFecha: '',
+            almacenChecklist: { electrico: false, mecanico: false, fracciones: false },
+            etapas: createDefaultEtapas({ recepcion: { status: 'finalizado', responsable: currentUser.nombre || currentUser.username, nota: 'Motor ingresado en Recepción.', updatedAt: nowTs } }),
+            historial: [{ fecha: nowTs, usuario: currentUser.username, mensaje: `Motor registrado (${PRIORITIES[prioridad].label}).` }]
+          };
+          motors.unshift(nm); await syncMotorToCloud(nm);
+          e.target.reset(); document.getElementById('rec-folio').value = getNextFolio(); document.getElementById('rec-fecha-limite').value = addDaysISO(5);
+          renderReceptionModule(); showToast(`Motor ${nm.id} guardado.`, 'success'); openPrintStudio('single', nm.id);
+        });
+
+        document.getElementById('rec-search').addEventListener('input', renderReceptionModule);
+        document.getElementById('rec-status-filter').addEventListener('change', renderReceptionModule);
+        document.getElementById('hist-search').addEventListener('input', renderHistoryModule);
+        document.getElementById('hist-status-filter').addEventListener('change', renderHistoryModule);
+        document.getElementById('hist-priority-filter').addEventListener('change', renderHistoryModule);
+        document.getElementById('btn-export-csv').addEventListener('click', exportMotorsCSV);
+
+        /* Users & Permissions */
+        document.getElementById('new-user-role').addEventListener('change', (e) => {
+          const tpl = ROLE_TEMPLATES[e.target.value];
+          if (tpl) renderPermissionBuilder(document.getElementById('new-user-perms-box'), tpl.permissions, 'newp');
+        });
+        document.getElementById('add-user-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const username = document.getElementById('new-user-username').value.trim().toLowerCase(), nombre = document.getElementById('new-user-name').value.trim(), pw = document.getElementById('new-user-password').value, role = document.getElementById('new-user-role').value;
+          if (users.some(u => u.username.toLowerCase() === username)) { showToast(`El usuario "${username}" ya existe.`, 'error'); return; }
+          const perms = readPermissionBuilder(document.getElementById('new-user-perms-box'), 'newp');
+          if (!perms.tabs.length) { showToast('Selecciona al menos una pantalla visible para el usuario.', 'warning'); return; }
+          const uo = { username, nombre, role, permissions: perms, passwordHash: await hashPassword(pw), createdAt: toISODate(new Date()) };
+          users.push(uo); await syncUserToCloud(uo);
+          e.target.reset();
+          renderPermissionBuilder(document.getElementById('new-user-perms-box'), ROLE_TEMPLATES[document.getElementById('new-user-role').value].permissions, 'newp');
+          renderUsersModule(); showToast(`Usuario "${username}" creado con sus permisos.`, 'success');
+        });
+
+        document.getElementById('edit-perms-role').addEventListener('change', (e) => {
+          const tpl = ROLE_TEMPLATES[e.target.value];
+          if (tpl && e.target.value !== 'custom') renderPermissionBuilder(document.getElementById('edit-perms-box'), tpl.permissions, 'editp');
+        });
+        const closeEditPerms = () => { editingPermsUsername = null; document.getElementById('edit-perms-modal').classList.add('hidden'); };
+        document.getElementById('btn-close-edit-perms').addEventListener('click', closeEditPerms);
+        document.getElementById('btn-cancel-edit-perms').addEventListener('click', closeEditPerms);
+        document.getElementById('btn-save-edit-perms').addEventListener('click', async () => {
+          const target = users.find(u => u.username === editingPermsUsername); if (!target) return;
+          const perms = readPermissionBuilder(document.getElementById('edit-perms-box'), 'editp');
+          if (!perms.tabs.length) { showToast('El usuario debe tener al menos una pantalla visible.', 'warning'); return; }
+          target.nombre = document.getElementById('edit-perms-name').value.trim() || target.nombre;
+          target.role = document.getElementById('edit-perms-role').value;
+          target.permissions = perms;
+          await syncUserToCloud(target);
+          closeEditPerms(); renderUsersModule(); showToast(`Permisos actualizados para "${target.username}".`, 'success');
+        });
+
+        /* Photos & Lightbox */
+        document.getElementById('btn-close-photos').addEventListener('click', closePhotosModal);
+        document.getElementById('btn-select-photos').addEventListener('click', () => document.getElementById('photo-upload-input').click());
+        document.getElementById('photo-upload-input').addEventListener('change', async (e) => { if (e.target.files?.length) await handlePhotoFilesSelected(e.target.files); e.target.value = ''; });
+        document.getElementById('btn-close-lightbox').addEventListener('click', () => document.getElementById('lightbox-modal').classList.add('hidden'));
+        document.getElementById('btn-take-photo').addEventListener('click', () => document.getElementById('photo-camera-input').click());
+        document.getElementById('photo-camera-input').addEventListener('change', async (e) => { if (e.target.files?.length) await handlePhotoFilesSelected(e.target.files); e.target.value = ''; });
+        document.getElementById('motor-status-cancel').addEventListener('click', () => document.getElementById('motor-status-modal').classList.add('hidden'));
+        document.getElementById('motor-status-save').addEventListener('click', saveMotorStatus);
+
+        /* Print Studio */
+        document.getElementById('btn-close-print-studio').addEventListener('click', closePrintStudio);
+        document.getElementById('ps-mode-batch').addEventListener('click', () => { printStudio.mode = 'batch'; printStudio.currentPage = 1; renderPrintStudio(); });
+        document.getElementById('ps-mode-single').addEventListener('click', () => { printStudio.mode = 'single'; printStudio.currentPage = 1; renderPrintStudio(); });
+        document.getElementById('ps-select-all-active').addEventListener('click', () => { printStudio.selectedBatchIds = new Set(getActiveMotorsForBatch().map(m => m.id)); printStudio.currentPage = 1; renderPrintStudio(); });
+        document.getElementById('ps-select-none-active').addEventListener('click', () => { printStudio.selectedBatchIds.clear(); printStudio.currentPage = 1; renderPrintStudio(); });
+        document.getElementById('ps-single-select').addEventListener('change', (e) => { printStudio.singleMotorId = e.target.value; printStudio.currentPage = 1; renderPrintStudio(); });
+        document.getElementById('ps-copies-dec').addEventListener('click', () => { printStudio.singleCopies = Math.max(1, printStudio.singleCopies - 1); renderPrintStudio(); });
+        document.getElementById('ps-copies-inc').addEventListener('click', () => { printStudio.singleCopies = Math.min(printStudio.perPage, printStudio.singleCopies + 1); renderPrintStudio(); });
+        document.getElementById('ps-copies-input').addEventListener('input', (e) => { printStudio.singleCopies = Math.max(1, Math.min(printStudio.perPage, parseInt(e.target.value, 10) || 1)); renderPrintStudio(); });
+        document.getElementById('ps-copies-fill').addEventListener('click', () => { printStudio.singleCopies = printStudio.perPage; renderPrintStudio(); });
+        document.getElementById('ps-prev-page').addEventListener('click', () => { if (printStudio.currentPage > 1) { printStudio.currentPage--; renderPrintStudio(); } });
+        document.getElementById('ps-next-page').addEventListener('click', () => { if (printStudio.currentPage < getPaginatedPrintPages().length) { printStudio.currentPage++; renderPrintStudio(); } });
+        document.getElementById('btn-ps-download-pdf').addEventListener('click', downloadLetterPDF);
+        document.getElementById('btn-ps-direct-print').addEventListener('click', executeDirectPrint);
+        document.getElementById('btn-ps-download-png').addEventListener('click', downloadLetterPNG);
+
+        /* Generic Modals */
+        document.getElementById('btn-close-timeline').addEventListener('click', () => document.getElementById('timeline-modal').classList.add('hidden'));
+        document.getElementById('confirm-modal-cancel').addEventListener('click', () => { pendingConfirmCallback = null; document.getElementById('confirm-modal').classList.add('hidden'); });
+        document.getElementById('confirm-modal-ok').addEventListener('click', async () => { const cb = pendingConfirmCallback; pendingConfirmCallback = null; document.getElementById('confirm-modal').classList.add('hidden'); if (typeof cb === 'function') await cb(); });
+        const cpm = () => { passwordChangeTargetUsername = null; document.getElementById('password-modal').classList.add('hidden'); };
+        document.getElementById('btn-close-pass-modal').addEventListener('click', cpm);
+        document.getElementById('btn-cancel-pass-modal').addEventListener('click', cpm);
+        document.getElementById('change-password-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const t = users.find(u => u.username === passwordChangeTargetUsername);
+          if (t) { t.passwordHash = await hashPassword(document.getElementById('pass-modal-new').value); await syncUserToCloud(t); showToast(`Contraseña actualizada para "${t.username}".`, 'success'); }
+          cpm();
+        });
+      }
+
+      async function init() {
+        await seedUsersIfEmpty();
+        migrateLegacyRolePermissions();
+        seedMotorsIfEmpty();
+        await persistCompletedRepairs();
+        wireEvents();
+        if (restoreSession()) enterApp();
+        connectFirebaseRealtime();
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
