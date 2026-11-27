@@ -589,15 +589,16 @@
       'use strict';
 
       const FIREBASE_CONFIG = {
-        apiKey: "AIzaSyDeGQkNkgFgj-wPNCIW-55rSTHDGHdmkM4",
-        authDomain: "monitoreo-de-produccion-18350.firebaseapp.com",
-        databaseURL: "https://monitoreo-de-produccion-18350-default-rtdb.firebaseio.com",
-        projectId: "monitoreo-de-produccion-18350",
-        storageBucket: "monitoreo-de-produccion-18350.firebasestorage.app",
-        messagingSenderId: "266473923186",
-        appId: "1:266473923186:web:3319389d398c1f651518eb",
-        measurementId: "G-Z311T2E37T"
+        apiKey: "AIzaSyA43rhViE2KDIxfmUoLWd32Wf9HMUnkicM",
+        authDomain: "produccion-1e4d5.firebaseapp.com",
+        databaseURL: "https://produccion-1e4d5-default-rtdb.firebaseio.com",
+        projectId: "produccion-1e4d5",
+        storageBucket: "produccion-1e4d5.firebasestorage.app",
+        messagingSenderId: "1060377921023",
+        appId: "1:1060377921023:web:6288341651c9f89e5253ca",
+        measurementId: "G-44HXPCCQLN"
       };
+      const FIREBASE_APP_NAME = 'tavimsa-produccion';
 
       const STORAGE_KEYS = { USERS: 'tavimsa_users_v2', MOTORS: 'tavimsa_motors_v2', PHOTOS: 'tavimsa_photos_v1', SESSION: 'tavimsa_session_v1', TAB_SESSION: 'tavimsa_tab_session_v1' };
       const MAX_PHOTOS_PER_MOTOR = 30;
@@ -967,8 +968,13 @@
           return;
         }
         try {
-          if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-          rtdb = firebase.database();
+          const firebaseApp = firebase.apps.find(app => app.name === FIREBASE_APP_NAME)
+            || firebase.initializeApp(FIREBASE_CONFIG, FIREBASE_APP_NAME);
+          if (firebaseApp.options.projectId !== FIREBASE_CONFIG.projectId
+            || firebaseApp.options.databaseURL !== FIREBASE_CONFIG.databaseURL) {
+            throw new Error(`La aplicación Firebase no apunta al proyecto ${FIREBASE_CONFIG.projectId}.`);
+          }
+          rtdb = firebaseApp.database();
           updateCloudBadges('local', 'Conectando con Firebase...');
 
           const seededSnap = await withTimeout(rtdb.ref('tavimsa/seeded').once('value'), 9000, 'lectura inicial');
