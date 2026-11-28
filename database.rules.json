@@ -1,0 +1,203 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "tavimsa": {
+      "users": {
+        ".read": "auth != null && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin'",
+        "$uid": {
+          ".read": "auth != null && (auth.uid == $uid || (root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin'))",
+          ".write": "auth != null && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin'",
+          ".validate": "newData.hasChildren(['nombre', 'rol', 'activo', 'empresaId']) && newData.child('nombre').isString() && newData.child('nombre').val().length <= 120 && (newData.child('rol').val() == 'admin' || newData.child('rol').val() == 'operador') && newData.child('activo').isBoolean() && newData.child('empresaId').val() == 'tavimsa'",
+          "nombre": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "rol": {
+            ".validate": "newData.val() == 'admin' || newData.val() == 'operador'"
+          },
+          "activo": {
+            ".validate": "newData.isBoolean()"
+          },
+          "empresaId": {
+            ".validate": "newData.val() == 'tavimsa'"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "permissions": {
+        ".read": "auth != null && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin'",
+        "$uid": {
+          ".read": "auth != null && (auth.uid == $uid || (root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin'))",
+          ".write": "auth != null && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin'",
+          ".validate": "newData.hasChildren(['username', 'legacyRole', 'permissions']) && newData.child('username').isString() && newData.child('username').val().matches(/^[a-z0-9._-]{3,64}$/) && newData.child('legacyRole').isString()",
+          "username": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9._-]{3,64}$/)"
+          },
+          "legacyRole": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "permissions": {
+            ".validate": "newData.hasChildren(['tabs', 'scannerMode', 'allowedStages', 'canUploadPhotos', 'canDeletePhotos']) && (newData.child('scannerMode').val() == 'all' || newData.child('scannerMode').val() == 'specific') && newData.child('canUploadPhotos').isBoolean() && newData.child('canDeletePhotos').isBoolean()",
+            "tabs": {
+              "$tab": {
+                ".validate": "newData.val() == true && ($tab == 'tv' || $tab == 'scanner' || $tab == 'photos' || $tab == 'reception' || $tab == 'history' || $tab == 'users')"
+              }
+            },
+            "allowedStages": {
+              "$stage": {
+                ".validate": "newData.val() == true && ($stage == '_empty' || $stage == 'recoleccion' || $stage == 'recepcion' || $stage == 'desensamble' || $stage == 'val_mecanica' || $stage == 'val_electrica' || $stage == 'cotizacion' || $stage == 'auto_cliente' || $stage == 'almacen' || $stage == 'rep_mecanica' || $stage == 'rep_electrica' || $stage == 'ensamble' || $stage == 'pruebas' || $stage == 'detallado' || $stage == 'entrega')"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "motors": {
+        ".read": "auth != null && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa'",
+        "$motorId": {
+          ".read": "auth != null && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa'",
+          ".write": "auth != null && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || (!data.exists() && newData.exists() && root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('reception').val() == true))",
+          ".validate": "newData.hasChildren(['id', 'cliente', 'equipo', 'serie', 'prioridad', 'fechaIngreso', 'fechaLimite', 'estado', 'etapas', 'historial']) && newData.child('id').val() == $motorId && newData.child('cliente').isString() && newData.child('cliente').val().length <= 200 && newData.child('equipo').isString() && newData.child('equipo').val().length <= 200 && newData.child('serie').isString() && newData.child('serie').val().length <= 120 && (newData.child('prioridad').val() == 'critico' || newData.child('prioridad').val() == 'normal' || newData.child('prioridad').val() == 'programado') && newData.child('fechaIngreso').isString() && newData.child('fechaLimite').isString() && (newData.child('estado').val() == 'ACTIVO' || newData.child('estado').val() == 'REPARADO' || newData.child('estado').val() == 'DETENIDO') && (root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || (data.exists() && newData.child('cliente').val() == data.child('cliente').val() && newData.child('equipo').val() == data.child('equipo').val() && newData.child('serie').val() == data.child('serie').val() && newData.child('prioridad').val() == data.child('prioridad').val() && newData.child('fechaIngreso').val() == data.child('fechaIngreso').val() && newData.child('fechaLimite').val() == data.child('fechaLimite').val()) || (!data.exists() && root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('reception').val() == true && newData.child('estado').val() == 'ACTIVO' && newData.child('etapas').child('recoleccion').child('status').val() == 'pendiente' && newData.child('etapas').child('recepcion').child('status').val() == 'finalizado' && newData.child('etapas').child('desensamble').child('status').val() == 'pendiente' && newData.child('etapas').child('val_mecanica').child('status').val() == 'pendiente' && newData.child('etapas').child('val_electrica').child('status').val() == 'pendiente' && newData.child('etapas').child('cotizacion').child('status').val() == 'pendiente' && newData.child('etapas').child('auto_cliente').child('status').val() == 'pendiente' && newData.child('etapas').child('almacen').child('status').val() == 'pendiente' && newData.child('etapas').child('rep_mecanica').child('status').val() == 'pendiente' && newData.child('etapas').child('rep_electrica').child('status').val() == 'pendiente' && newData.child('etapas').child('ensamble').child('status').val() == 'pendiente' && newData.child('etapas').child('pruebas').child('status').val() == 'pendiente' && newData.child('etapas').child('detallado').child('status').val() == 'pendiente' && newData.child('etapas').child('entrega').child('status').val() == 'pendiente' && newData.child('almacenChecklist').child('electrico').val() == false && newData.child('almacenChecklist').child('mecanico').val() == false && newData.child('almacenChecklist').child('fracciones').val() == false))",
+          "id": {
+            ".validate": "newData.val() == $motorId"
+          },
+          "cliente": {
+            ".validate": "root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || !data.exists() || newData.val() == data.val()"
+          },
+          "equipo": {
+            ".validate": "root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || !data.exists() || newData.val() == data.val()"
+          },
+          "serie": {
+            ".validate": "root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || !data.exists() || newData.val() == data.val()"
+          },
+          "prioridad": {
+            ".validate": "root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || !data.exists() || newData.val() == data.val()"
+          },
+          "fechaIngreso": {
+            ".validate": "root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || !data.exists() || newData.val() == data.val()"
+          },
+          "fechaLimite": {
+            ".validate": "root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || !data.exists() || newData.val() == data.val()"
+          },
+          "estado": {
+            ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('reception').val() == true || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('scanner').val() == true)",
+            ".validate": "newData.isString() && (newData.val() == 'ACTIVO' || newData.val() == 'REPARADO' || newData.val() == 'DETENIDO')"
+          },
+          "fechaCierre": {
+            ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('reception').val() == true || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('scanner').val() == true)",
+            ".validate": "newData.isString()"
+          },
+          "entregado": {
+            ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('reception').val() == true || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('scanner').val() == true)",
+            ".validate": "newData.isBoolean()"
+          },
+          "fechaEntrega": {
+            ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('reception').val() == true || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('scanner').val() == true)",
+            ".validate": "newData.isString()"
+          },
+          "detenidoRazon": {
+            ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('reception').val() == true || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('scanner').val() == true)",
+            ".validate": "newData.isString() && newData.val().length <= 300"
+          },
+          "detenidoComentario": {
+            ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('reception').val() == true || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('scanner').val() == true)",
+            ".validate": "newData.isString() && newData.val().length <= 2000"
+          },
+          "detenidoFecha": {
+            ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('reception').val() == true || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('tabs').child('scanner').val() == true)",
+            ".validate": "newData.isString()"
+          },
+          "photoCount": {
+            ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('canUploadPhotos').val() == true || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('canDeletePhotos').val() == true)",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30"
+          },
+          "almacenChecklist": {
+            "electrico": {
+              ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('scannerMode').val() == 'all' || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('allowedStages').child('almacen').val() == true)",
+              ".validate": "newData.isBoolean()"
+            },
+            "mecanico": {
+              ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('scannerMode').val() == 'all' || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('allowedStages').child('almacen').val() == true)",
+              ".validate": "newData.isBoolean()"
+            },
+            "fracciones": {
+              ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('scannerMode').val() == 'all' || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('allowedStages').child('almacen').val() == true)",
+              ".validate": "newData.isBoolean()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "etapas": {
+            "$stage": {
+              ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('scannerMode').val() == 'all' || root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('allowedStages').child($stage).val() == true)",
+              ".validate": "($stage == 'recoleccion' || $stage == 'recepcion' || $stage == 'desensamble' || $stage == 'val_mecanica' || $stage == 'val_electrica' || $stage == 'cotizacion' || $stage == 'auto_cliente' || $stage == 'almacen' || $stage == 'rep_mecanica' || $stage == 'rep_electrica' || $stage == 'ensamble' || $stage == 'pruebas' || $stage == 'detallado' || $stage == 'entrega') && newData.hasChildren(['status', 'responsable', 'nota', 'updatedAt'])",
+              "status": {
+                ".validate": "newData.isString() && (newData.val() == 'pendiente' || newData.val() == 'proceso' || newData.val() == 'detenido' || newData.val() == 'finalizado')"
+              },
+              "responsable": {
+                ".validate": "newData.isString() && newData.val().length <= 160"
+              },
+              "nota": {
+                ".validate": "newData.isString() && newData.val().length <= 2000"
+              },
+              "updatedAt": {
+                ".validate": "newData.isString() && newData.val().length <= 80"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "historial": {
+            "$entry": {
+              ".write": "auth != null && newData.exists() && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && (root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || (!data.exists() && newData.child('usuario').val() == root.child('tavimsa/permissions').child(auth.uid).child('username').val()))",
+              ".validate": "newData.hasChildren(['fecha', 'usuario', 'mensaje']) && newData.child('fecha').isString() && newData.child('usuario').val() == root.child('tavimsa/permissions').child(auth.uid).child('username').val() && newData.child('mensaje').isString() && newData.child('mensaje').val().length <= 2000"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "photos": {
+        "$motorId": {
+          ".read": "auth != null && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa'",
+          ".write": "auth != null && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin'",
+          "$photoId": {
+            ".write": "auth != null && root.child('tavimsa/users').child(auth.uid).child('activo').val() == true && root.child('tavimsa/users').child(auth.uid).child('empresaId').val() == 'tavimsa' && root.child('tavimsa/motors').child($motorId).exists() && (root.child('tavimsa/users').child(auth.uid).child('rol').val() == 'admin' || (!data.exists() && newData.exists() && root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('canUploadPhotos').val() == true) || (data.exists() && !newData.exists() && root.child('tavimsa/permissions').child(auth.uid).child('permissions').child('canDeletePhotos').val() == true))",
+            ".validate": "newData.hasChildren(['id', 'caption', 'fecha', 'createdAtMs', 'usuario', 'dataUrl']) && newData.child('id').val() == $photoId && newData.child('caption').isString() && newData.child('caption').val().length <= 160 && newData.child('fecha').isString() && newData.child('fecha').val().length <= 80 && newData.child('createdAtMs').isNumber() && newData.child('usuario').val() == root.child('tavimsa/permissions').child(auth.uid).child('username').val() && newData.child('dataUrl').isString() && newData.child('dataUrl').val().length <= 3000000 && newData.child('dataUrl').val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/)",
+            "id": {
+              ".validate": "newData.val() == $photoId"
+            },
+            "caption": {
+              ".validate": "newData.isString() && newData.val().length <= 160"
+            },
+            "fecha": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "createdAtMs": {
+              ".validate": "newData.isNumber()"
+            },
+            "usuario": {
+              ".validate": "newData.val() == root.child('tavimsa/permissions').child(auth.uid).child('username').val()"
+            },
+            "dataUrl": {
+              ".validate": "newData.isString() && newData.val().length <= 3000000 && newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    }
+  }
+}
