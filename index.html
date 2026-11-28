@@ -1722,10 +1722,22 @@
           <div class="space-y-3">${visibleRequests.map(request => {
             const [statusLabel, statusClass] = statusMeta[request.status] || ['Estado desconocido', 'bg-slate-500/15 text-slate-300 border-slate-500/40'];
             const changes = MOTOR_EDIT_FIELDS.filter(field => Object.prototype.hasOwnProperty.call(request.changes || {}, field.key));
-            const changeList = changes.map(field => `<div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2 text-xs">
-              <span class="text-slate-400 sm:w-36 shrink-0">${esc(field.label)}</span>
-              <span class="text-slate-200 break-all">Propuesto: ${field.key === 'estado' ? (request.changes[field.key] === 'DETENIDO' ? 'Detenido / En espera' : 'Activo') : esc(request.changes[field.key])}</span>
-            </div>`).join('');
+            const requestMotor = motors.find(motor => safeRtdbKey(motor.id) === request.motorKey);
+            const changeList = changes.length
+              ? changes.map(field => {
+                const formatValue = value => {
+                  if (field.key === 'estado') return value === 'DETENIDO' ? 'Detenido / En espera' : value === 'REPARADO' ? 'Reparado' : 'Activo';
+                  if (field.key === 'prioridad') return PRIORITIES[value]?.label || String(value ?? '—');
+                  return String(value ?? '—');
+                };
+                const currentValue = requestMotor ? formatValue(requestMotor[field.key]) : 'No disponible';
+                return `<div class="grid grid-cols-1 sm:grid-cols-[minmax(9rem,0.7fr)_1fr_1fr] gap-1 sm:gap-3 rounded-lg bg-[#0d1117] px-3 py-2 text-xs">
+                  <span class="font-semibold text-slate-300">${esc(field.label)}</span>
+                  <span class="text-slate-400">Actual: <span class="text-slate-200">${esc(currentValue)}</span></span>
+                  <span class="text-emerald-300">Solicitado: <span class="font-semibold">${esc(formatValue(request.changes[field.key]))}</span></span>
+                </div>`;
+              }).join('')
+              : '<p class="text-xs text-amber-300">No se encontraron datos solicitados en esta petición.</p>';
             return `<article class="rounded-xl border border-[#262f3d] bg-[#161b22]/70 p-4 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div><span class="font-mono font-bold text-white">${esc(request.motorId || request.motorKey)}</span>
@@ -1733,7 +1745,10 @@
                 </div>
                 <span class="px-2.5 py-1 rounded-full border text-[11px] font-semibold ${statusClass}">${statusLabel}</span>
               </div>
-              <div class="space-y-1.5">${changeList}</div>
+              <div class="space-y-2">
+                <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Datos solicitados (${changes.length})</h4>
+                ${changeList}
+              </div>
               <p class="text-xs text-slate-300"><span class="font-semibold text-slate-400">Motivo:</span> ${esc(request.reason)}</p>
               <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
                 <span>${esc(request.createdAt || '')}${request.reviewedBy ? ` · Revisión: ${esc(request.reviewedBy)}` : ''}</span>
