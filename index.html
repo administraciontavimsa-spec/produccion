@@ -254,7 +254,6 @@
           </div>
           <button id="btn-open-batch-print" type="button" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-lg transition shrink-0">Imprimir Marbetes QR (Hoja Carta)</button>
         </div>
-        <div id="motor-edit-requests" class="hidden"></div>
         <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5 sm:p-6">
           <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-4">Registrar Nuevo Motor Eléctrico</h3>
           <form id="reception-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -304,6 +303,7 @@
             </table>
           </div>
         </div>
+        <div id="motor-edit-requests" class="hidden"></div>
       </section>
 
       <!-- MODULE D: HISTORIAL -->
@@ -343,7 +343,6 @@
           <h2 class="text-xl font-bold text-white">Gestión de Usuarios, Roles y Permisos</h2>
           <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Crea usuarios y designa exactamente qué pantallas, etapas QR y permisos de fotos tiene cada uno.</p>
         </div>
-        <div id="motor-edit-requests-admin" class="hidden"></div>
         <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5 sm:p-6 space-y-5">
           <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300">Agregar Nuevo Usuario</h3>
           <form id="add-user-form" class="space-y-5">
@@ -959,7 +958,7 @@
       function refreshMotorEditRequests() {
         motorEditRequests = [...currentMotorEditRequests, ...archivedMotorEditRequests]
           .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
-        if (activeTab === 'reception' || activeTab === 'users') renderMotorEditRequests();
+        if (activeTab === 'reception') renderMotorEditRequests();
       }
 
       function listenForMotorEditRequests() {
@@ -1712,13 +1711,13 @@
       /* ------------------------------------------------------------------- */
       function renderMotorEditRequests() {
         const admin = isAdminUser();
-        const containers = admin
-          ? [document.getElementById('motor-edit-requests'), document.getElementById('motor-edit-requests-admin')].filter(Boolean)
-          : [document.getElementById('motor-edit-requests')].filter(Boolean);
+        const container = document.getElementById('motor-edit-requests');
         if (!currentUser || (!admin && !canAccessTab(currentUser, 'reception'))) return;
+        const wasOpen = container.querySelector('#request-history-details')?.open || false;
         const visibleRequests = motorEditRequests;
         if (!visibleRequests.length) {
-          containers.forEach(container => { container.classList.add('hidden'); container.innerHTML = ''; });
+          container.classList.add('hidden');
+          container.innerHTML = '';
           return;
         }
         const statusMeta = {
@@ -1727,14 +1726,15 @@
           rejected: ['No autorizada', 'bg-red-500/15 text-red-300 border-red-500/40'],
           completed: ['Aplicada', 'bg-blue-500/15 text-blue-300 border-blue-500/40']
         };
-        const requestsHtml = `<section class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5 space-y-4">
-          <div class="flex items-start justify-between gap-3">
-            <div><h3 class="text-sm font-bold uppercase tracking-wider text-white">${admin ? 'Historial de solicitudes' : 'Historial de mis solicitudes'}</h3>
-              <p class="text-xs text-slate-400 mt-1">${admin ? 'Consulta todas las solicitudes; solo las pendientes pueden autorizarse o rechazarse.' : 'Aquí puedes consultar el estado de todas tus solicitudes.'}</p>
-            </div>
-            <span class="px-2.5 py-1 rounded-full bg-[#161b22] border border-[#262f3d] text-xs font-mono text-slate-300">${visibleRequests.length}</span>
-          </div>
-          <div class="space-y-3">${visibleRequests.map(request => {
+        const requestsHtml = `<section class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-4 sm:p-5">
+          <details id="request-history-details" ${wasOpen ? 'open' : ''}>
+            <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-3">
+              <div><h3 class="text-sm font-bold uppercase tracking-wider text-white">${admin ? 'Historial de solicitudes' : 'Historial de mis solicitudes'}</h3>
+                <p class="text-xs text-slate-400 mt-1">${admin ? 'Consulta todas las solicitudes; solo las pendientes pueden autorizarse o rechazarse.' : 'Aquí puedes consultar el estado de todas tus solicitudes.'}</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-[#161b22] border border-[#262f3d] text-xs font-mono text-slate-300">${visibleRequests.length}</span>
+            </summary>
+            <div class="space-y-3 mt-4">${visibleRequests.map(request => {
             const [statusLabel, statusClass] = statusMeta[request.status] || ['Estado desconocido', 'bg-slate-500/15 text-slate-300 border-slate-500/40'];
             const changes = MOTOR_EDIT_FIELDS.filter(field => Object.prototype.hasOwnProperty.call(request.changes || {}, field.key));
             const requestMotor = motors.find(motor => safeRtdbKey(motor.id) === request.motorKey);
@@ -1773,17 +1773,18 @@
                   <button type="button" data-edit-request-reject data-request-uid="${esc(request.uid)}" data-request-motor="${esc(request.motorKey)}" class="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-semibold">Rechazar</button>
                 </div>` : ''}
                 ${!admin && !request.historyId && request.status === 'approved' ? `<button type="button" data-edit-request-apply data-request-motor="${esc(request.motorKey)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Aplicar cambios autorizados</button>` : ''}
+                ${['completed', 'rejected'].includes(request.status) ? `<button type="button" data-edit-request-delete data-request-uid="${esc(request.uid)}" data-request-motor="${esc(request.motorKey)}" data-request-history="${esc(request.historyId || '')}" class="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-semibold">Eliminar del historial</button>` : ''}
               </div>
             </article>`;
           }).join('')}</div>
+          </details>
         </section>`;
-        containers.forEach(container => {
-          container.classList.remove('hidden');
-          container.innerHTML = requestsHtml;
-          container.querySelectorAll('[data-edit-request-approve]').forEach(button => button.addEventListener('click', () => reviewMotorEditRequest(button.dataset.requestUid, button.dataset.requestMotor, 'approved')));
-          container.querySelectorAll('[data-edit-request-reject]').forEach(button => button.addEventListener('click', () => reviewMotorEditRequest(button.dataset.requestUid, button.dataset.requestMotor, 'rejected')));
-          container.querySelectorAll('[data-edit-request-apply]').forEach(button => button.addEventListener('click', () => applyApprovedMotorEdit(button.dataset.requestMotor)));
-        });
+        container.classList.remove('hidden');
+        container.innerHTML = requestsHtml;
+        container.querySelectorAll('[data-edit-request-approve]').forEach(button => button.addEventListener('click', () => reviewMotorEditRequest(button.dataset.requestUid, button.dataset.requestMotor, 'approved')));
+        container.querySelectorAll('[data-edit-request-reject]').forEach(button => button.addEventListener('click', () => reviewMotorEditRequest(button.dataset.requestUid, button.dataset.requestMotor, 'rejected')));
+        container.querySelectorAll('[data-edit-request-apply]').forEach(button => button.addEventListener('click', () => applyApprovedMotorEdit(button.dataset.requestMotor)));
+        container.querySelectorAll('[data-edit-request-delete]').forEach(button => button.addEventListener('click', () => deleteMotorEditRequest(button.dataset.requestUid, button.dataset.requestMotor, button.dataset.requestHistory)));
       }
 
       function renderReceptionModule() {
@@ -2013,6 +2014,33 @@
           });
           showToast(status === 'approved' ? 'Se autorizó una edición puntual.' : 'Solicitud rechazada.', status === 'approved' ? 'success' : 'info');
         } catch (error) { showToast(formatFirebaseErrorHelp(error), 'error'); }
+      }
+
+      function deleteMotorEditRequest(uid, motorKey, historyId) {
+        if (!currentUser || !isCloudConnected || !rtdb) {
+          showToast('Se requiere conexión a Firebase para eliminar la notificación.', 'error');
+          return;
+        }
+        const request = motorEditRequests.find(item =>
+          item.uid === uid && item.motorKey === motorKey && (item.historyId || '') === (historyId || '')
+        );
+        if (!request || !['completed', 'rejected'].includes(request.status)) {
+          showToast('Solo se pueden eliminar solicitudes terminadas o rechazadas.', 'warning');
+          return;
+        }
+        if (!isAdminUser() && currentUser.uid !== uid) {
+          showToast('No tienes permiso para eliminar esta solicitud.', 'error');
+          return;
+        }
+        const requestPath = historyId
+          ? `tavimsa/motorEditRequestHistory/${uid}/${historyId}`
+          : `tavimsa/motorEditRequests/${uid}/${motorKey}`;
+        openConfirmModal('Eliminar solicitud del historial', `¿Eliminar la solicitud de ${request.motorId || motorKey}? Esta acción no se puede deshacer.`, async () => {
+          try {
+            await rtdb.ref(requestPath).remove();
+            showToast('Notificación eliminada del historial.', 'success');
+          } catch (error) { showToast(formatFirebaseErrorHelp(error), 'error'); }
+        });
       }
 
       async function applyApprovedMotorEdit(motorKey) {
@@ -2318,7 +2346,6 @@
       }
 
       function renderUsersModule() {
-        renderMotorEditRequests();
         const nb = document.getElementById('new-user-perms-box');
         if (nb && !nb.dataset.initialized) { nb.dataset.initialized = '1'; renderPermissionBuilder(nb, ROLE_TEMPLATES[document.getElementById('new-user-role').value].permissions, 'newp'); }
         const tbody = document.getElementById('users-table-body');
