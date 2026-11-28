@@ -1723,6 +1723,7 @@
             const [statusLabel, statusClass] = statusMeta[request.status] || ['Estado desconocido', 'bg-slate-500/15 text-slate-300 border-slate-500/40'];
             const changes = MOTOR_EDIT_FIELDS.filter(field => Object.prototype.hasOwnProperty.call(request.changes || {}, field.key));
             const requestMotor = motors.find(motor => safeRtdbKey(motor.id) === request.motorKey);
+            const changeTitle = changes.length ? changes.map(field => field.label).join(', ') : 'Sin campos registrados';
             const changeList = changes.length
               ? changes.map(field => {
                 const formatValue = value => {
@@ -1746,7 +1747,7 @@
                 <span class="px-2.5 py-1 rounded-full border text-[11px] font-semibold ${statusClass}">${statusLabel}</span>
               </div>
               <div class="space-y-2">
-                <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Datos solicitados (${changes.length})</h4>
+                <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Solicitud: ${esc(changeTitle)}</h4>
                 ${changeList}
               </div>
               <p class="text-xs text-slate-300"><span class="font-semibold text-slate-400">Motivo:</span> ${esc(request.reason)}</p>
