@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>TAVIMSA — Bitácora y Control de Taller</title>
+  <title>Grupo Delta de Puebla — Bitácora y Control de Taller</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -61,7 +61,7 @@
         <div class="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-4 text-emerald-400">
           <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
         </div>
-        <h1 class="text-3xl font-extrabold tracking-widest text-white">TAVIMSA</h1>
+        <h1 class="text-3xl font-extrabold tracking-wide text-white">Grupo Delta de Puebla</h1>
         <p class="text-xs uppercase tracking-[0.2em] text-slate-400 mt-1.5">Bitácora de Actividades y Control de Taller</p>
         <div id="login-cloud-status" class="mt-3 text-[11px] px-3 py-1 rounded-full border bg-slate-800/80 border-slate-700 text-slate-300">Conectando nube...</div>
         <div id="login-cloud-detail" class="hidden mt-3 w-full text-left text-xs rounded-xl bg-red-500/10 border border-red-500/30 text-red-200 p-3 space-y-2">
@@ -84,7 +84,7 @@
         <div id="login-error" class="hidden rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-sm px-4 py-3"></div>
         <button type="submit" class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold tracking-wide shadow-lg transition">Iniciar Sesión →</button>
       </form>
-      <div class="mt-6 pt-5 border-t border-[#262f3d] text-center text-[11px] text-slate-500">TAVIMSA · Control de Reparación de Motores Eléctricos</div>
+      <div class="mt-6 pt-5 border-t border-[#262f3d] text-center text-[11px] text-slate-500">Grupo Delta de Puebla · Control de Reparación de Motores Eléctricos</div>
     </div>
   </section>
 
@@ -95,7 +95,7 @@
         <div class="flex items-center gap-3 shrink-0">
           <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold">T</div>
           <div>
-            <div class="text-lg font-extrabold tracking-widest text-white leading-none">TAVIMSA</div>
+            <div class="text-lg font-extrabold tracking-wide text-white leading-none">Grupo Delta de Puebla</div>
             <div class="text-[10px] text-slate-400 uppercase tracking-wider mt-0.5 hidden sm:block">Bitácora de Taller</div>
           </div>
         </div>
@@ -127,7 +127,7 @@
             <div class="w-3 h-12 rounded-full bg-emerald-500"></div>
             <div>
               <div class="flex items-center gap-2.5 flex-wrap">
-                <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">TAVIMSA · Tablero Andon en Vivo</h2>
+                <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Grupo Delta de Puebla · Tablero Andon en Vivo</h2>
                 <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold uppercase">Solo Visual</span>
               </div>
               <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Seguimiento en tiempo real de motores eléctricos activos (14 etapas)</p>
@@ -554,7 +554,7 @@
     <div class="w-full max-w-5xl flex items-center justify-between gap-3 mb-3">
       <div class="min-w-0"><div id="lightbox-caption" class="text-sm font-semibold text-white truncate"></div><div id="lightbox-meta" class="text-xs font-mono text-slate-400"></div></div>
       <div class="flex items-center gap-2 shrink-0">
-        <a id="lightbox-download" download="TAVIMSA_Foto.jpg" href="#" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Descargar</a>
+        <a id="lightbox-download" download="Grupo_Delta_de_Puebla_Foto.jpg" href="#" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Descargar</a>
         <button id="btn-close-lightbox" type="button" class="px-3.5 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-white text-xs font-semibold">Cerrar ✕</button>
       </div>
     </div>
@@ -802,7 +802,7 @@
         if (qrDataUrlCache.has(key)) return qrDataUrlCache.get(key);
         try {
           if (typeof QRious !== 'undefined') {
-            const qr = new QRious({ value: String(value || 'TAVIMSA'), size, level: 'M', background: '#ffffff', foreground: '#000000', padding: 10 });
+            const qr = new QRious({ value: String(value || 'Grupo Delta de Puebla'), size, level: 'M', background: '#ffffff', foreground: '#000000', padding: 10 });
             const url = qr.toDataURL('image/png');
             qrDataUrlCache.set(key, url);
             return url;
@@ -2155,8 +2155,8 @@
           return [m.id, m.cliente, marcaModelo, potencia, m.serie, (PRIORITIES[m.prioridad]?.label || m.prioridad).toUpperCase(), m.estado, pct, formatDateDMY(m.fechaIngreso), formatDateDMY(m.fechaLimite), m.estado === 'REPARADO' ? formatDateDMY(m.fechaCierre) : 'En curso', ...STAGES.map(s => sl[m.etapas?.[s.key]?.status || 'pendiente'] || 'Pendiente'), notes.length ? notes.join(' | ') : 'Sin observaciones'];
         });
         const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(c => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
-        triggerBlobDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), 'TAVIMSA_Bitacora_Motores.csv');
-        showToast('Archivo TAVIMSA_Bitacora_Motores.csv descargado con 14 etapas.', 'success');
+        triggerBlobDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), 'Grupo_Delta_de_Puebla_Bitacora_Motores.csv');
+        showToast('Archivo Grupo_Delta_de_Puebla_Bitacora_Motores.csv descargado con 14 etapas.', 'success');
       }
 
       /* ------------------------------------------------------------------- */
@@ -2247,7 +2247,7 @@
           document.getElementById('lightbox-img').src = p.dataUrl;
           document.getElementById('lightbox-caption').textContent = p.caption || `Motor ${activePhotoMotorId}`;
           document.getElementById('lightbox-meta').textContent = `${activePhotoMotorId} · ${p.fecha || ''} · ${p.usuario || ''}`;
-          const dl = document.getElementById('lightbox-download'); dl.href = p.dataUrl; dl.download = `TAVIMSA_${activePhotoMotorId}_${p.id}.jpg`;
+          const dl = document.getElementById('lightbox-download'); dl.href = p.dataUrl; dl.download = `Grupo_Delta_de_Puebla_${activePhotoMotorId}_${p.id}.jpg`;
           document.getElementById('lightbox-modal').classList.remove('hidden');
         }));
         grid.querySelectorAll('[data-del-photo]').forEach(b => b.addEventListener('click', () => openConfirmModal('Eliminar Fotografía', '¿Deseas eliminar esta imagen?', async () => await deleteMotorPhoto(activePhotoMotorId, b.dataset.delPhoto))));
@@ -2465,7 +2465,7 @@
         const body = lay.orient === 'vertical'
           ? `<div class="flex-1 flex flex-col items-center justify-center text-center ${sm.pad} ${sm.g} min-h-0 overflow-hidden"><div class="${sm.q} aspect-square bg-white p-1 border border-slate-200 rounded shrink-0 flex items-center justify-center"><img src="${qr}" class="w-full h-full object-contain" /></div><div class="w-full min-w-0"><div class="font-mono font-extrabold text-slate-950 leading-none ${sm.f}">${esc(motor.id)}</div><div class="font-bold text-slate-900 truncate mt-1 ${sm.m}">${esc(motor.cliente)}</div><div class="text-slate-700 truncate ${sm.m}">${esc(motor.equipo)}</div><div class="text-slate-500 font-mono truncate ${sm.m}">S/N: ${esc(motor.serie)}</div><div class="mt-1 inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-300 font-mono font-bold text-slate-800 ${sm.m}">Entrega: ${esc(motor.fechaLimite)}</div></div></div>`
           : `<div class="flex-1 flex items-center ${sm.pad} ${sm.g} min-h-0 overflow-hidden"><div class="${sm.q} aspect-square bg-white p-0.5 border border-slate-200 rounded shrink-0 flex items-center justify-center"><img src="${qr}" class="w-full h-full object-contain" /></div><div class="flex-1 min-w-0 text-left space-y-0.5"><div class="font-mono font-extrabold text-slate-950 leading-none truncate ${sm.f}">${esc(motor.id)}</div><div class="font-bold text-slate-900 truncate leading-tight ${sm.m}">${esc(motor.cliente)}</div><div class="text-slate-700 truncate leading-tight ${sm.m}">${esc(motor.equipo)}</div><div class="text-slate-500 font-mono truncate leading-tight ${sm.m}">S/N: ${esc(motor.serie)}</div><div class="font-mono font-bold text-slate-900 truncate leading-tight ${sm.m}">Lím: ${esc(motor.fechaLimite)}</div></div></div>`;
-        return `<div class="${forPrint ? 'print-tag-card' : 'border border-dashed border-slate-400 rounded-md overflow-hidden flex flex-col bg-white min-h-0'}"><div class="flex items-center justify-between bg-slate-900 text-white shrink-0 ${sm.h}" style="background:#0f172a;color:#fff;"><span class="font-extrabold tracking-widest">TAVIMSA</span><span class="rounded font-bold uppercase ${sm.p}" style="background:${pm.hex};color:#fff;">${esc(pm.short)}</span></div>${body}</div>`;
+        return `<div class="${forPrint ? 'print-tag-card' : 'border border-dashed border-slate-400 rounded-md overflow-hidden flex flex-col bg-white min-h-0'}"><div class="flex items-center justify-between bg-slate-900 text-white shrink-0 ${sm.h}" style="background:#0f172a;color:#fff;"><span class="font-extrabold tracking-normal">Grupo Delta de Puebla</span><span class="rounded font-bold uppercase ${sm.p}" style="background:${pm.hex};color:#fff;">${esc(pm.short)}</span></div>${body}</div>`;
       }
 
       function downloadLetterPDF() {
@@ -2482,7 +2482,11 @@
               const col = si % lay.cols, row = Math.floor(si / lay.cols), x = mg + col * (cw + gp), y = mg + row * (ch + gp), pm = PRIORITIES[m.prioridad] || PRIORITIES.normal, [r, g, b] = hexRgb(pm.hex);
               doc.setDrawColor(100, 116, 139); doc.setLineWidth(0.35); doc.setLineDashPattern?.([2, 1.5], 0); doc.roundedRect(x, y, cw, ch, 2.2, 2.2, 'S'); doc.setLineDashPattern?.([], 0);
               const hh = Math.max(7, Math.min(14, ch * 0.14)); doc.setFillColor(15, 23, 42); doc.rect(x + 0.2, y + 0.2, cw - 0.4, hh, 'F');
-              doc.setFont('helvetica', 'bold'); doc.setFontSize(Math.max(8, Math.min(15, hh * 1.1))); doc.setTextColor(255, 255, 255); doc.text('TAVIMSA', x + 3, y + hh * 0.68);
+              const brandText = 'Grupo Delta de Puebla', brandFontSize = Math.max(8, Math.min(15, hh * 1.1));
+              doc.setFont('helvetica', 'bold'); doc.setFontSize(brandFontSize);
+              const brandWidth = doc.getTextWidth(brandText), brandMaxWidth = cw * 0.43;
+              if (brandWidth > brandMaxWidth) doc.setFontSize(brandFontSize * brandMaxWidth / brandWidth);
+              doc.setTextColor(255, 255, 255); doc.text(brandText, x + 3, y + hh * 0.68);
               doc.setFontSize(Math.max(5.8, Math.min(9.5, hh * 0.65)));
               const plw = Math.min(cw * 0.50, doc.getTextWidth(pm.short) + 4.5), plh = hh * 0.64, plx = x + cw - plw - 2.5, ply = y + (hh - plh) / 2;
               doc.setFillColor(r, g, b); doc.roundedRect(plx, ply, plw, plh, 1.2, 1.2, 'F'); doc.setTextColor(255, 255, 255); doc.text(pm.short, plx + plw / 2, ply + plh * 0.72, { align: 'center' });
@@ -2507,7 +2511,7 @@
               }
             });
           });
-          const fn = printStudio.mode === 'single' ? `TAVIMSA_Marbete_${printStudio.singleMotorId}.pdf` : 'TAVIMSA_Marbetes_QR.pdf';
+          const fn = printStudio.mode === 'single' ? `Grupo_Delta_de_Puebla_Marbete_${printStudio.singleMotorId}.pdf` : 'Grupo_Delta_de_Puebla_Marbetes_QR.pdf';
           doc.save(fn); showToast(`PDF descargado: ${fn}`, 'success');
         } catch (e) { showToast('Error generando PDF.', 'error'); }
       }
@@ -2531,7 +2535,7 @@
             const m = pi[i], col = i % lay.cols, row = Math.floor(i / lay.cols), x = mg + col * (cw + gp), y = mg + row * (ch + gp), pm = PRIORITIES[m.prioridad] || PRIORITIES.normal;
             ctx.save(); ctx.strokeStyle = '#64748b'; ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.strokeRect(x, y, cw, ch); ctx.restore();
             const hh = Math.max(54, Math.min(110, ch * 0.14)); ctx.fillStyle = '#0f172a'; ctx.fillRect(x + 2, y + 2, cw - 4, hh);
-            ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(hh * 0.45)}px Inter, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('TAVIMSA', x + 22, y + 2 + hh / 2);
+            ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(hh * 0.45)}px Inter, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('Grupo Delta de Puebla', x + 22, y + 2 + hh / 2, cw * 0.43);
             ctx.font = `700 ${Math.round(hh * 0.30)}px Inter, sans-serif`;
             const plw = Math.min(cw * 0.50, ctx.measureText(pm.short).width + 32), plh = hh * 0.62, plx = x + cw - plw - 18, ply = y + 2 + (hh - plh) / 2;
             ctx.fillStyle = pm.hex; ctx.fillRect(plx, ply, plw, plh); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(pm.short, plx + plw / 2, ply + plh / 2 + 1);
@@ -2555,7 +2559,7 @@
               ty += st * 0.95; ctx.fillStyle = '#0f172a'; ctx.font = `700 ${ss}px monospace`; ctx.fillText(trunc(`Entrega: ${m.fechaLimite}`, tw), tx, ty);
             }
           }
-          cv.toBlob(b => { if (b) { triggerBlobDownload(b, `TAVIMSA_Hoja_Carta_P${printStudio.currentPage}.png`); showToast('PNG descargado.', 'success'); } }, 'image/png');
+          cv.toBlob(b => { if (b) { triggerBlobDownload(b, `Grupo_Delta_de_Puebla_Hoja_Carta_P${printStudio.currentPage}.png`); showToast('PNG descargado.', 'success'); } }, 'image/png');
         } catch (e) { showToast('Error generando PNG.', 'error'); }
       }
 
