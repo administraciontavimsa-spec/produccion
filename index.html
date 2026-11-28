@@ -348,7 +348,13 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div><label class="block text-[11px] font-semibold text-slate-400 mb-1">Usuario *</label><input id="new-user-username" type="text" required placeholder="Ej. almacen2" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
               <div><label class="block text-[11px] font-semibold text-slate-400 mb-1">Nombre Completo *</label><input id="new-user-name" type="text" required placeholder="Nombre del empleado" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
-              <div><label class="block text-[11px] font-semibold text-slate-400 mb-1">Contraseña *</label><input id="new-user-password" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
+              <div>
+                <label for="new-user-password" class="block text-[11px] font-semibold text-slate-400 mb-1">Contraseña *</label>
+                <div class="relative">
+                  <input id="new-user-password" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full px-3.5 py-2.5 pr-14 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" />
+                  <button id="toggle-new-user-password" type="button" aria-label="Mostrar contraseña" aria-controls="new-user-password" aria-pressed="false" class="absolute inset-y-0 right-0 px-3 text-xs font-semibold text-emerald-300 hover:text-emerald-200">Ver</button>
+                </div>
+              </div>
               <div>
                 <label class="block text-[11px] font-semibold text-slate-400 mb-1">Plantilla de Rol</label>
                 <select id="new-user-role" class="w-full px-3 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white">
@@ -2271,6 +2277,15 @@
           const tpl = ROLE_TEMPLATES[e.target.value];
           if (tpl) renderPermissionBuilder(document.getElementById('new-user-perms-box'), tpl.permissions, 'newp');
         });
+        const newUserPassword = document.getElementById('new-user-password');
+        const toggleNewUserPassword = document.getElementById('toggle-new-user-password');
+        toggleNewUserPassword.addEventListener('click', () => {
+          const isVisible = newUserPassword.type === 'password';
+          newUserPassword.type = isVisible ? 'text' : 'password';
+          toggleNewUserPassword.textContent = isVisible ? 'Ocultar' : 'Ver';
+          toggleNewUserPassword.setAttribute('aria-label', isVisible ? 'Ocultar contraseña' : 'Mostrar contraseña');
+          toggleNewUserPassword.setAttribute('aria-pressed', String(isVisible));
+        });
         document.getElementById('add-user-form').addEventListener('submit', async (e) => {
           e.preventDefault();
           const username = document.getElementById('new-user-username').value.trim().toLowerCase(), nombre = document.getElementById('new-user-name').value.trim(), pw = document.getElementById('new-user-password').value, role = document.getElementById('new-user-role').value;
@@ -2284,6 +2299,10 @@
             return;
           }
           e.target.reset();
+          newUserPassword.type = 'password';
+          toggleNewUserPassword.textContent = 'Ver';
+          toggleNewUserPassword.setAttribute('aria-label', 'Mostrar contraseña');
+          toggleNewUserPassword.setAttribute('aria-pressed', 'false');
           renderPermissionBuilder(document.getElementById('new-user-perms-box'), ROLE_TEMPLATES[document.getElementById('new-user-role').value].permissions, 'newp');
           renderUsersModule(); showToast(`Usuario "${username}" creado con sus permisos.`, 'success');
         });
