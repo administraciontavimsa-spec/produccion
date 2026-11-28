@@ -711,10 +711,10 @@
         10: { count: 10, cols: 2, rows: 5, tag: 'Mini',       orient: 'horizontal' }
       };
 
-      let users = [], motors = [], motorEditRequests = [], currentUser = null, activeTab = null, scannedMotorId = null;
+      let users = [], motors = [], motorEditRequests = [], currentMotorEditRequests = [], archivedMotorEditRequests = [], currentUser = null, activeTab = null, scannedMotorId = null;
       let html5QrInstance = null, cameraRunning = false, cameraBusy = false, isProcessingScan = false, availableCameras = [];
       let rtdb = null, firebaseAuth = null, isCloudConnected = false, authStateHandler = null;
-      let usersRef = null, permissionsRef = null, motorsRef = null, profileRef = null, motorEditRequestsRef = null;
+      let usersRef = null, permissionsRef = null, motorsRef = null, profileRef = null, motorEditRequestsRef = null, motorEditRequestHistoryRef = null;
       let activePhotoMotorId = null, activePhotoRef = null, activeMotorPhotos = [], photosLoading = false;
       let editingPermsUsername = null, pendingConfirmCallback = null, passwordChangeTargetUsername = null, editingMotorId = null, clockInterval = null, inactivityTimer = null;
       const qrDataUrlCache = new Map();
@@ -944,16 +944,23 @@
       }
 
       function detachCloudListeners() {
-        [usersRef, permissionsRef, motorsRef, profileRef, motorEditRequestsRef].forEach(ref => { if (ref) ref.off(); });
+        [usersRef, permissionsRef, motorsRef, profileRef, motorEditRequestsRef, motorEditRequestHistoryRef].forEach(ref => { if (ref) ref.off(); });
         usersRef = null;
         permissionsRef = null;
         motorsRef = null;
         profileRef = null;
         motorEditRequestsRef = null;
+        motorEditRequestHistoryRef = null;
         isCloudConnected = false;
       }
 
       function isAdminUser(user = currentUser) { return user?.profileRole === 'admin'; }
+
+      function refreshMotorEditRequests() {
+        motorEditRequests = [...currentMotorEditRequests, ...archivedMotorEditRequests]
+          .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
+        if (activeTab === 'reception' || activeTab === 'users') renderMotorEditRequests();
+      }
 
       function listenForMotorEditRequests() {
         if (!rtdb || !currentUser) return;
@@ -961,11 +968,20 @@
         motorEditRequestsRef = rtdb.ref(path);
         motorEditRequestsRef.on('value', snap => {
           const value = snap.val() || {};
-          motorEditRequests = isAdminUser()
+          currentMotorEditRequests = isAdminUser()
             ? Object.entries(value).flatMap(([uid, requests]) => Object.entries(requests || {}).map(([motorKey, request]) => ({ ...request, uid, motorKey })))
             : Object.entries(value).map(([motorKey, request]) => ({ ...request, uid: currentUser.uid, motorKey }));
-          if (activeTab === 'reception' || activeTab === 'users') renderMotorEditRequests();
+          refreshMotorEditRequests();
         }, error => showToast(`No se pudieron cargar las solicitudes de edición: ${formatFirebaseErrorHelp(error)}`, 'error'));
+        const historyPath = isAdminUser() ? 'tavimsa/motorEditRequestHistory' : `tavimsa/motorEditRequestHistory/${currentUser.uid}`;
+        motorEditRequestHistoryRef = rtdb.ref(historyPath);
+        motorEditRequestHistoryRef.on('value', snap => {
+          const value = snap.val() || {};
+          archivedMotorEditRequests = isAdminUser()
+            ? Object.entries(value).flatMap(([uid, requests]) => Object.entries(requests || {}).map(([historyId, request]) => ({ ...request, uid, historyId, motorKey: safeRtdbKey(request.motorId) })))
+            : Object.entries(value).map(([historyId, request]) => ({ ...request, uid: currentUser.uid, historyId, motorKey: safeRtdbKey(request.motorId) }));
+          refreshMotorEditRequests();
+        }, error => showToast(`No se pudo cargar el historial de solicitudes: ${formatFirebaseErrorHelp(error)}`, 'error'));
       }
 
       async function refreshAdminUsers() {
@@ -1068,6 +1084,8 @@
         users = [];
         motors = [];
         motorEditRequests = [];
+        currentMotorEditRequests = [];
+        archivedMotorEditRequests = [];
         activeTab = null;
         document.getElementById('app-shell').classList.add('hidden');
         document.getElementById('login-view').classList.remove('hidden');
@@ -1698,10 +1716,7 @@
           ? [document.getElementById('motor-edit-requests'), document.getElementById('motor-edit-requests-admin')].filter(Boolean)
           : [document.getElementById('motor-edit-requests')].filter(Boolean);
         if (!currentUser || (!admin && !canAccessTab(currentUser, 'reception'))) return;
-        const visibleRequests = motorEditRequests
-          .filter(request => admin ? request.status === 'pending' : true)
-          .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0))
-          .slice(0, 30);
+        const visibleRequests = motorEditRequests;
         if (!visibleRequests.length) {
           containers.forEach(container => { container.classList.add('hidden'); container.innerHTML = ''; });
           return;
@@ -1714,8 +1729,8 @@
         };
         const requestsHtml = `<section class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5 space-y-4">
           <div class="flex items-start justify-between gap-3">
-            <div><h3 class="text-sm font-bold uppercase tracking-wider text-white">${admin ? 'Solicitudes de cambio pendientes' : 'Mis solicitudes de cambio'}</h3>
-              <p class="text-xs text-slate-400 mt-1">${admin ? 'Revisa los datos propuestos antes de autorizar una edición puntual.' : 'Las correcciones requieren autorización del administrador antes de aplicarse.'}</p>
+            <div><h3 class="text-sm font-bold uppercase tracking-wider text-white">${admin ? 'Historial de solicitudes' : 'Historial de mis solicitudes'}</h3>
+              <p class="text-xs text-slate-400 mt-1">${admin ? 'Consulta todas las solicitudes; solo las pendientes pueden autorizarse o rechazarse.' : 'Aquí puedes consultar el estado de todas tus solicitudes.'}</p>
             </div>
             <span class="px-2.5 py-1 rounded-full bg-[#161b22] border border-[#262f3d] text-xs font-mono text-slate-300">${visibleRequests.length}</span>
           </div>
@@ -1753,11 +1768,11 @@
               <p class="text-xs text-slate-300"><span class="font-semibold text-slate-400">Motivo:</span> ${esc(request.reason)}</p>
               <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
                 <span>${esc(request.createdAt || '')}${request.reviewedBy ? ` · Revisión: ${esc(request.reviewedBy)}` : ''}</span>
-                ${admin && request.status === 'pending' ? `<div class="flex gap-2">
+                ${admin && !request.historyId && request.status === 'pending' ? `<div class="flex gap-2">
                   <button type="button" data-edit-request-approve data-request-uid="${esc(request.uid)}" data-request-motor="${esc(request.motorKey)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Autorizar una edición</button>
                   <button type="button" data-edit-request-reject data-request-uid="${esc(request.uid)}" data-request-motor="${esc(request.motorKey)}" class="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-semibold">Rechazar</button>
                 </div>` : ''}
-                ${!admin && request.status === 'approved' ? `<button type="button" data-edit-request-apply data-request-motor="${esc(request.motorKey)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Aplicar cambios autorizados</button>` : ''}
+                ${!admin && !request.historyId && request.status === 'approved' ? `<button type="button" data-edit-request-apply data-request-motor="${esc(request.motorKey)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Aplicar cambios autorizados</button>` : ''}
               </div>
             </article>`;
           }).join('')}</div>
@@ -1943,17 +1958,26 @@
             if (activeRequest) throw new Error('Ya existe una solicitud abierta para este motor.');
             const reason = document.getElementById('motor-edit-request-reason').value.trim();
             if (!reason || reason.length > 500) throw new Error('Escribe un motivo de hasta 500 caracteres.');
-            await rtdb.ref(`tavimsa/motorEditRequests/${currentUser.uid}/${motorKey}`).set({
-              motorId: motor.id,
-              requestedByUid: currentUser.uid,
-              requestedByUsername: currentUser.username,
-              requestedByName: currentUser.nombre || currentUser.username,
-              reason,
-              changes,
-              status: 'pending',
-              createdAt: formatNowTimestamp(),
-              createdAtMs: Date.now()
-            });
+            const requestRef = rtdb.ref(`tavimsa/motorEditRequests/${currentUser.uid}/${motorKey}`);
+            const previousRequest = (await requestRef.once('value')).val();
+            const updates = {
+              [`motorEditRequests/${currentUser.uid}/${motorKey}`]: {
+                motorId: motor.id,
+                requestedByUid: currentUser.uid,
+                requestedByUsername: currentUser.username,
+                requestedByName: currentUser.nombre || currentUser.username,
+                reason,
+                changes,
+                status: 'pending',
+                createdAt: formatNowTimestamp(),
+                createdAtMs: Date.now()
+              }
+            };
+            if (previousRequest && ['completed', 'rejected'].includes(previousRequest.status)) {
+              const historyId = rtdb.ref(`tavimsa/motorEditRequestHistory/${currentUser.uid}`).push().key;
+              updates[`motorEditRequestHistory/${currentUser.uid}/${historyId}`] = previousRequest;
+            }
+            await rtdb.ref('tavimsa').update(updates);
             showToast('Solicitud enviada al administrador.', 'success');
           } else {
             const updated = JSON.parse(JSON.stringify(motor));
