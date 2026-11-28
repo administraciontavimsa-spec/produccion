@@ -497,6 +497,7 @@
           <div><label for="motor-edit-priority" class="block text-xs font-semibold text-slate-400 mb-1">Prioridad</label><select id="motor-edit-priority" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white"><option value="critico">Extra Urgente</option><option value="normal">Urgente</option><option value="programado">Normal</option></select></div>
           <div><label for="motor-edit-entry-date" class="block text-xs font-semibold text-slate-400 mb-1">Fecha de Ingreso</label><input id="motor-edit-entry-date" type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
           <div><label for="motor-edit-deadline" class="block text-xs font-semibold text-slate-400 mb-1">Fecha Límite</label><input id="motor-edit-deadline" type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
+          <div id="motor-edit-request-state-wrap" class="hidden"><label for="motor-edit-request-state" class="block text-xs font-semibold text-slate-400 mb-1">Estado solicitado (requiere autorización)</label><select id="motor-edit-request-state" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white"><option value="">Sin cambio</option><option value="ACTIVO">Activo</option><option value="DETENIDO">Detenido / En espera</option></select></div>
         </div>
         <div id="motor-edit-request-reason-wrap" class="hidden">
           <label for="motor-edit-request-reason" class="block text-xs font-semibold text-slate-400 mb-1">Motivo de la solicitud *</label>
@@ -647,7 +648,8 @@
         { key: 'serie', label: 'Número de Serie', maxLength: 120 },
         { key: 'prioridad', label: 'Prioridad', maxLength: 20 },
         { key: 'fechaIngreso', label: 'Fecha de Ingreso', maxLength: 10 },
-        { key: 'fechaLimite', label: 'Fecha Límite', maxLength: 10 }
+        { key: 'fechaLimite', label: 'Fecha Límite', maxLength: 10 },
+        { key: 'estado', label: 'Estado', maxLength: 20 }
       ];
 
       const STAGES = [
@@ -1722,7 +1724,7 @@
             const changes = MOTOR_EDIT_FIELDS.filter(field => Object.prototype.hasOwnProperty.call(request.changes || {}, field.key));
             const changeList = changes.map(field => `<div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2 text-xs">
               <span class="text-slate-400 sm:w-36 shrink-0">${esc(field.label)}</span>
-              <span class="text-slate-200 break-all">Propuesto: ${esc(request.changes[field.key])}</span>
+              <span class="text-slate-200 break-all">Propuesto: ${field.key === 'estado' ? (request.changes[field.key] === 'DETENIDO' ? 'Detenido / En espera' : 'Activo') : esc(request.changes[field.key])}</span>
             </div>`).join('');
             return `<article class="rounded-xl border border-[#262f3d] bg-[#161b22]/70 p-4 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1862,11 +1864,13 @@
         document.getElementById('motor-edit-priority').value = motor.prioridad;
         document.getElementById('motor-edit-entry-date').value = motor.fechaIngreso;
         document.getElementById('motor-edit-deadline').value = motor.fechaLimite;
+        document.getElementById('motor-edit-request-state').value = '';
+        document.getElementById('motor-edit-request-state-wrap').classList.toggle('hidden', !isRequest || motor.estado === 'REPARADO');
         document.getElementById('motor-edit-request-reason-wrap').classList.toggle('hidden', !isRequest);
         document.getElementById('motor-edit-request-reason').required = isRequest;
         document.getElementById('motor-edit-request-reason').value = '';
         document.getElementById('motor-edit-help').textContent = isRequest
-          ? 'El administrador revisará los datos propuestos. No se cambiará el motor hasta que la solicitud sea aprobada y aplicada.'
+          ? 'El administrador revisará los datos y el estado propuesto. Nada cambiará hasta que apruebe y apliques la solicitud.'
           : 'Los cambios quedarán registrados en la bitácora del motor.';
         document.getElementById('btn-save-motor-edit').textContent = isRequest ? 'Enviar Solicitud' : 'Guardar Cambios';
         document.getElementById('motor-edit-modal').dataset.mode = isRequest ? 'request' : 'edit';
@@ -1886,7 +1890,8 @@
           serie: document.getElementById('motor-edit-serial').value.trim(),
           prioridad: document.getElementById('motor-edit-priority').value,
           fechaIngreso: document.getElementById('motor-edit-entry-date').value,
-          fechaLimite: document.getElementById('motor-edit-deadline').value
+          fechaLimite: document.getElementById('motor-edit-deadline').value,
+          estado: document.getElementById('motor-edit-request-state').value
         };
       }
 
@@ -1901,11 +1906,15 @@
         }
         if (!isCloudConnected || !rtdb) { showToast('Se requiere conexión a Firebase para continuar.', 'error'); return; }
         const values = readMotorEditForm();
-        const changes = Object.fromEntries(MOTOR_EDIT_FIELDS
+        if (isRequest && !values.estado) values.estado = motor.estado;
+        const editableFields = isRequest ? MOTOR_EDIT_FIELDS : MOTOR_EDIT_FIELDS.filter(field => field.key !== 'estado');
+        const changes = Object.fromEntries(editableFields
           .filter(field => values[field.key] !== String(motor[field.key] || ''))
           .map(field => [field.key, values[field.key]]));
         if (!Object.keys(changes).length) { showToast('No hay cambios para guardar.', 'info'); return; }
-        if (Object.entries(changes).some(([key, value]) => !value || value.length > MOTOR_EDIT_FIELDS.find(field => field.key === key).maxLength)) {
+        if (Object.entries(changes).some(([key, value]) => key === 'estado'
+          ? !['ACTIVO', 'DETENIDO'].includes(value)
+          : !value || value.length > MOTOR_EDIT_FIELDS.find(field => field.key === key).maxLength)) {
           showToast('Revisa los datos: hay campos vacíos o demasiado largos.', 'warning');
           return;
         }
