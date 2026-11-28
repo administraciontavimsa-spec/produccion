@@ -254,6 +254,7 @@
           </div>
           <button id="btn-open-batch-print" type="button" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-lg transition shrink-0">Imprimir Marbetes QR (Hoja Carta)</button>
         </div>
+        <div id="motor-edit-requests" class="hidden"></div>
         <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5 sm:p-6">
           <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-4">Registrar Nuevo Motor Eléctrico</h3>
           <form id="reception-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -342,6 +343,7 @@
           <h2 class="text-xl font-bold text-white">Gestión de Usuarios, Roles y Permisos</h2>
           <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Crea usuarios y designa exactamente qué pantallas, etapas QR y permisos de fotos tiene cada uno.</p>
         </div>
+        <div id="motor-edit-requests-admin" class="hidden"></div>
         <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5 sm:p-6 space-y-5">
           <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300">Agregar Nuevo Usuario</h3>
           <form id="add-user-form" class="space-y-5">
@@ -358,7 +360,8 @@
               <div>
                 <label class="block text-[11px] font-semibold text-slate-400 mb-1">Plantilla de Rol</label>
                 <select id="new-user-role" class="w-full px-3 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white">
-                  <option value="almacen">Almacén (Solo Etapa Almacén en QR)</option>
+                    <option value="recepcion">Recepción (Alta de motores y solicitud de cambios)</option>
+                    <option value="almacen" selected>Almacén (Solo Etapa Almacén en QR)</option>
                   <option value="fotos">Operador Fotos (Solo subir/eliminar fotos)</option>
                   <option value="operador">Operador TV (Solo Pantalla TV)</option>
                   <option value="supervisor">Supervisor Taller (Escáner 14 etapas)</option>
@@ -480,6 +483,34 @@
     </div>
   </div>
 
+  <div id="motor-edit-modal" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-[#161b22] border-b border-[#262f3d] flex items-center justify-between gap-3">
+        <div><h3 id="motor-edit-title" class="text-lg font-bold text-white">Datos del Motor</h3><p id="motor-edit-sub" class="text-xs text-slate-400 mt-1"></p></div>
+        <button id="btn-close-motor-edit" type="button" class="p-2 rounded-lg text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form id="motor-edit-form" class="p-5 overflow-y-auto space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label for="motor-edit-client" class="block text-xs font-semibold text-slate-400 mb-1">Cliente / Empresa</label><input id="motor-edit-client" type="text" maxlength="200" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
+          <div><label for="motor-edit-equipment" class="block text-xs font-semibold text-slate-400 mb-1">Equipo</label><input id="motor-edit-equipment" type="text" maxlength="200" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
+          <div><label for="motor-edit-serial" class="block text-xs font-semibold text-slate-400 mb-1">Número de Serie</label><input id="motor-edit-serial" type="text" maxlength="120" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
+          <div><label for="motor-edit-priority" class="block text-xs font-semibold text-slate-400 mb-1">Prioridad</label><select id="motor-edit-priority" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white"><option value="critico">Extra Urgente</option><option value="normal">Urgente</option><option value="programado">Normal</option></select></div>
+          <div><label for="motor-edit-entry-date" class="block text-xs font-semibold text-slate-400 mb-1">Fecha de Ingreso</label><input id="motor-edit-entry-date" type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
+          <div><label for="motor-edit-deadline" class="block text-xs font-semibold text-slate-400 mb-1">Fecha Límite</label><input id="motor-edit-deadline" type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
+        </div>
+        <div id="motor-edit-request-reason-wrap" class="hidden">
+          <label for="motor-edit-request-reason" class="block text-xs font-semibold text-slate-400 mb-1">Motivo de la solicitud *</label>
+          <textarea id="motor-edit-request-reason" rows="3" maxlength="500" placeholder="Explica por qué se requiere corregir estos datos." class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white resize-y"></textarea>
+        </div>
+        <p id="motor-edit-help" class="text-xs text-slate-400"></p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btn-cancel-motor-edit" type="button" class="px-4 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-slate-300 text-sm font-semibold">Cancelar</button>
+          <button id="btn-save-motor-edit" type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="timeline-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-[#0d1117] border border-[#262f3d] rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="px-5 py-4 bg-[#161b22] border-b border-[#262f3d] flex items-center justify-between">
@@ -545,6 +576,7 @@
             <label class="block text-[11px] font-semibold text-slate-400 mb-1">Plantilla de Rol</label>
             <select id="edit-perms-role" class="w-full px-3 py-2 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white">
               <option value="almacen">Almacén (Solo Etapa Almacén en QR)</option>
+              <option value="recepcion">Recepción (Alta de motores y solicitud de cambios)</option>
               <option value="fotos">Operador Fotos (Solo subir/eliminar fotos)</option>
               <option value="operador">Operador TV (Solo Pantalla TV)</option>
               <option value="supervisor">Supervisor Taller (Escáner 14 etapas)</option>
@@ -609,6 +641,14 @@
       const STORAGE_KEYS = { MOTORS: 'tavimsa_motors_v2', PHOTOS: 'tavimsa_photos_v1', SESSION: 'tavimsa_session_v1', TAB_SESSION: 'tavimsa_tab_session_v1' };
       const MAX_PHOTOS_PER_MOTOR = 30;
       const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
+      const MOTOR_EDIT_FIELDS = [
+        { key: 'cliente', label: 'Cliente / Empresa', maxLength: 200 },
+        { key: 'equipo', label: 'Equipo', maxLength: 200 },
+        { key: 'serie', label: 'Número de Serie', maxLength: 120 },
+        { key: 'prioridad', label: 'Prioridad', maxLength: 20 },
+        { key: 'fechaIngreso', label: 'Fecha de Ingreso', maxLength: 10 },
+        { key: 'fechaLimite', label: 'Fecha Límite', maxLength: 10 }
+      ];
 
       const STAGES = [
         { key: 'recoleccion',   num: 1,  name: 'Recolección',            short: 'Recol.' },
@@ -651,6 +691,7 @@
 
       const ROLE_TEMPLATES = {
         admin:      { label: 'Administrador',     badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', permissions: { tabs: ['tv', 'scanner', 'photos', 'reception', 'history', 'users'], scannerMode: 'all', allowedStages: STAGES.map(s => s.key), canUploadPhotos: true, canDeletePhotos: true } },
+        recepcion:  { label: 'Recepción',         badge: 'bg-orange-500/15 text-orange-300 border-orange-500/30',   permissions: { tabs: ['reception'], scannerMode: 'specific', allowedStages: [], canUploadPhotos: false, canDeletePhotos: false } },
         almacen:    { label: 'Almacén',           badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',       permissions: { tabs: ['scanner'], scannerMode: 'specific', allowedStages: ['almacen'], canUploadPhotos: false, canDeletePhotos: false } },
         fotos:      { label: 'Operador Fotos',    badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30',    permissions: { tabs: ['photos'], scannerMode: 'specific', allowedStages: [], canUploadPhotos: true, canDeletePhotos: true } },
         operador:   { label: 'Operador TV',       badge: 'bg-blue-500/15 text-blue-300 border-blue-500/30',          permissions: { tabs: ['tv'], scannerMode: 'specific', allowedStages: [], canUploadPhotos: false, canDeletePhotos: false } },
@@ -668,12 +709,12 @@
         10: { count: 10, cols: 2, rows: 5, tag: 'Mini',       orient: 'horizontal' }
       };
 
-      let users = [], motors = [], currentUser = null, activeTab = null, scannedMotorId = null;
+      let users = [], motors = [], motorEditRequests = [], currentUser = null, activeTab = null, scannedMotorId = null;
       let html5QrInstance = null, cameraRunning = false, cameraBusy = false, isProcessingScan = false, availableCameras = [];
       let rtdb = null, firebaseAuth = null, isCloudConnected = false, authStateHandler = null;
-      let usersRef = null, permissionsRef = null, motorsRef = null, profileRef = null;
+      let usersRef = null, permissionsRef = null, motorsRef = null, profileRef = null, motorEditRequestsRef = null;
       let activePhotoMotorId = null, activePhotoRef = null, activeMotorPhotos = [], photosLoading = false;
-      let editingPermsUsername = null, pendingConfirmCallback = null, passwordChangeTargetUsername = null, clockInterval = null, inactivityTimer = null;
+      let editingPermsUsername = null, pendingConfirmCallback = null, passwordChangeTargetUsername = null, editingMotorId = null, clockInterval = null, inactivityTimer = null;
       const qrDataUrlCache = new Map();
       const printStudio = { isOpen: false, mode: 'batch', selectedBatchIds: new Set(), singleMotorId: '', singleCopies: 1, perPage: 6, currentPage: 1 };
       const syncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('tavimsa_sync_channel') : null;
@@ -710,6 +751,7 @@
       }
       function getUserPermissions(user) {
         if (!user) return clonePerms(ROLE_TEMPLATES.operador.permissions);
+        if (user.role === 'recepcion') return clonePerms(ROLE_TEMPLATES.recepcion.permissions);
         if (user.role === 'admin' && !user.permissions) return clonePerms(ROLE_TEMPLATES.admin.permissions);
         if (user.permissions && typeof user.permissions === 'object') return clonePerms(user.permissions);
         return clonePerms((ROLE_TEMPLATES[user.role] || ROLE_TEMPLATES.operador).permissions);
@@ -900,12 +942,28 @@
       }
 
       function detachCloudListeners() {
-        [usersRef, permissionsRef, motorsRef, profileRef].forEach(ref => { if (ref) ref.off(); });
+        [usersRef, permissionsRef, motorsRef, profileRef, motorEditRequestsRef].forEach(ref => { if (ref) ref.off(); });
         usersRef = null;
         permissionsRef = null;
         motorsRef = null;
         profileRef = null;
+        motorEditRequestsRef = null;
         isCloudConnected = false;
+      }
+
+      function isAdminUser(user = currentUser) { return user?.profileRole === 'admin'; }
+
+      function listenForMotorEditRequests() {
+        if (!rtdb || !currentUser) return;
+        const path = isAdminUser() ? 'tavimsa/motorEditRequests' : `tavimsa/motorEditRequests/${currentUser.uid}`;
+        motorEditRequestsRef = rtdb.ref(path);
+        motorEditRequestsRef.on('value', snap => {
+          const value = snap.val() || {};
+          motorEditRequests = isAdminUser()
+            ? Object.entries(value).flatMap(([uid, requests]) => Object.entries(requests || {}).map(([motorKey, request]) => ({ ...request, uid, motorKey })))
+            : Object.entries(value).map(([motorKey, request]) => ({ ...request, uid: currentUser.uid, motorKey }));
+          if (activeTab === 'reception' || activeTab === 'users') renderMotorEditRequests();
+        }, error => showToast(`No se pudieron cargar las solicitudes de edición: ${formatFirebaseErrorHelp(error)}`, 'error'));
       }
 
       async function refreshAdminUsers() {
@@ -981,6 +1039,7 @@
           users = [];
         }
         isCloudConnected = true;
+        listenForMotorEditRequests();
         enterApp();
         motorsRef = rtdb.ref('tavimsa/motors');
         motorsRef.on('value', snap => {
@@ -1006,6 +1065,7 @@
         currentUser = null;
         users = [];
         motors = [];
+        motorEditRequests = [];
         activeTab = null;
         document.getElementById('app-shell').classList.add('hidden');
         document.getElementById('login-view').classList.remove('hidden');
@@ -1630,7 +1690,72 @@
       /* ------------------------------------------------------------------- */
       /* MODULE C & D: RECEPCIÓN E HISTORIAL                                 */
       /* ------------------------------------------------------------------- */
+      function renderMotorEditRequests() {
+        const admin = isAdminUser();
+        const containers = admin
+          ? [document.getElementById('motor-edit-requests'), document.getElementById('motor-edit-requests-admin')].filter(Boolean)
+          : [document.getElementById('motor-edit-requests')].filter(Boolean);
+        if (!currentUser || (!admin && !canAccessTab(currentUser, 'reception'))) return;
+        const visibleRequests = motorEditRequests
+          .filter(request => admin ? request.status === 'pending' : true)
+          .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0))
+          .slice(0, 30);
+        if (!visibleRequests.length) {
+          containers.forEach(container => { container.classList.add('hidden'); container.innerHTML = ''; });
+          return;
+        }
+        const statusMeta = {
+          pending: ['Pendiente de revisión', 'bg-amber-500/15 text-amber-300 border-amber-500/40'],
+          approved: ['Aprobada · lista para aplicar', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'],
+          rejected: ['No autorizada', 'bg-red-500/15 text-red-300 border-red-500/40'],
+          completed: ['Aplicada', 'bg-blue-500/15 text-blue-300 border-blue-500/40']
+        };
+        const requestsHtml = `<section class="bg-[#0d1117] border border-[#262f3d] rounded-2xl p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div><h3 class="text-sm font-bold uppercase tracking-wider text-white">${admin ? 'Solicitudes de cambio pendientes' : 'Mis solicitudes de cambio'}</h3>
+              <p class="text-xs text-slate-400 mt-1">${admin ? 'Revisa los datos propuestos antes de autorizar una edición puntual.' : 'Las correcciones requieren autorización del administrador antes de aplicarse.'}</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-[#161b22] border border-[#262f3d] text-xs font-mono text-slate-300">${visibleRequests.length}</span>
+          </div>
+          <div class="space-y-3">${visibleRequests.map(request => {
+            const [statusLabel, statusClass] = statusMeta[request.status] || ['Estado desconocido', 'bg-slate-500/15 text-slate-300 border-slate-500/40'];
+            const changes = MOTOR_EDIT_FIELDS.filter(field => Object.prototype.hasOwnProperty.call(request.changes || {}, field.key));
+            const changeList = changes.map(field => `<div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2 text-xs">
+              <span class="text-slate-400 sm:w-36 shrink-0">${esc(field.label)}</span>
+              <span class="text-slate-200 break-all">Propuesto: ${esc(request.changes[field.key])}</span>
+            </div>`).join('');
+            return `<article class="rounded-xl border border-[#262f3d] bg-[#161b22]/70 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div><span class="font-mono font-bold text-white">${esc(request.motorId || request.motorKey)}</span>
+                  <span class="ml-2 text-xs text-slate-400">${esc(request.requestedByName || request.requestedByUsername || request.uid)}</span>
+                </div>
+                <span class="px-2.5 py-1 rounded-full border text-[11px] font-semibold ${statusClass}">${statusLabel}</span>
+              </div>
+              <div class="space-y-1.5">${changeList}</div>
+              <p class="text-xs text-slate-300"><span class="font-semibold text-slate-400">Motivo:</span> ${esc(request.reason)}</p>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
+                <span>${esc(request.createdAt || '')}${request.reviewedBy ? ` · Revisión: ${esc(request.reviewedBy)}` : ''}</span>
+                ${admin && request.status === 'pending' ? `<div class="flex gap-2">
+                  <button type="button" data-edit-request-approve data-request-uid="${esc(request.uid)}" data-request-motor="${esc(request.motorKey)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Autorizar una edición</button>
+                  <button type="button" data-edit-request-reject data-request-uid="${esc(request.uid)}" data-request-motor="${esc(request.motorKey)}" class="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-semibold">Rechazar</button>
+                </div>` : ''}
+                ${!admin && request.status === 'approved' ? `<button type="button" data-edit-request-apply data-request-motor="${esc(request.motorKey)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Aplicar cambios autorizados</button>` : ''}
+              </div>
+            </article>`;
+          }).join('')}</div>
+        </section>`;
+        containers.forEach(container => {
+          container.classList.remove('hidden');
+          container.innerHTML = requestsHtml;
+          container.querySelectorAll('[data-edit-request-approve]').forEach(button => button.addEventListener('click', () => reviewMotorEditRequest(button.dataset.requestUid, button.dataset.requestMotor, 'approved')));
+          container.querySelectorAll('[data-edit-request-reject]').forEach(button => button.addEventListener('click', () => reviewMotorEditRequest(button.dataset.requestUid, button.dataset.requestMotor, 'rejected')));
+          container.querySelectorAll('[data-edit-request-apply]').forEach(button => button.addEventListener('click', () => applyApprovedMotorEdit(button.dataset.requestMotor)));
+        });
+      }
+
       function renderReceptionModule() {
+        const isReceptionRole = currentUser.role === 'recepcion';
+        renderMotorEditRequests();
         const fi = document.getElementById('rec-folio'); if (!fi.value) fi.value = getNextFolio();
         const di = document.getElementById('rec-fecha-limite'); if (!di.value) di.value = addDaysISO(5);
         const q = (document.getElementById('rec-search').value || '').trim().toLowerCase(), sf = document.getElementById('rec-status-filter').value;
@@ -1652,10 +1777,11 @@
                 : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/15 text-blue-300 border border-blue-500/40">ACTIVO</span>`}</td>
             <td class="py-3 px-4 text-right whitespace-nowrap"><div class="inline-flex items-center gap-1.5">
               <button type="button" data-action="print-single" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-semibold">Imprimir QR</button>
-              <button type="button" data-action="photos" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-semibold">Fotos (${pc}/${MAX_PHOTOS_PER_MOTOR})</button>
-              <button type="button" data-action="motor-status" data-id="${esc(m.id)}" class="${m.estado === 'DETENIDO' ? 'bg-red-600/20 text-red-300 border-red-500/40' : 'bg-blue-600/20 text-blue-300 border-blue-500/40'} px-2.5 py-1.5 rounded-lg hover:bg-blue-600 hover:text-white border text-xs font-semibold">${m.estado === 'DETENIDO' ? 'Reactivar / Editar' : 'Activo / Detenido'}</button>
-              <button type="button" data-action="timeline" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-[#161b22] hover:bg-slate-700 border border-[#262f3d] text-slate-300 text-xs font-semibold">Bitácora</button>
-              <button type="button" data-action="delete-motor" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-semibold">Eliminar</button>
+              ${isReceptionRole ? '' : `<button type="button" data-action="photos" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-semibold">Fotos (${pc}/${MAX_PHOTOS_PER_MOTOR})</button>`}
+              ${isAdminUser() ? `<button type="button" data-action="edit-motor" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-xs font-semibold">Editar datos</button>` : `<button type="button" data-action="request-motor-edit" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-semibold">Solicitar cambio</button>`}
+              ${isReceptionRole ? '' : `<button type="button" data-action="motor-status" data-id="${esc(m.id)}" class="${m.estado === 'DETENIDO' ? 'bg-red-600/20 text-red-300 border-red-500/40' : 'bg-blue-600/20 text-blue-300 border-blue-500/40'} px-2.5 py-1.5 rounded-lg hover:bg-blue-600 hover:text-white border text-xs font-semibold">${m.estado === 'DETENIDO' ? 'Reactivar / Editar' : 'Activo / Detenido'}</button>`}
+              ${isReceptionRole ? '' : `<button type="button" data-action="timeline" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-[#161b22] hover:bg-slate-700 border border-[#262f3d] text-slate-300 text-xs font-semibold">Bitácora</button>`}
+              ${isAdminUser() ? `<button type="button" data-action="delete-motor" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-semibold">Eliminar</button>` : ''}
             </div></td>
           </tr>`;
         }).join('');
@@ -1663,6 +1789,7 @@
       }
 
       function renderHistoryModule() {
+        const canRequestMotorEdit = canAccessTab(currentUser, 'reception') && !isAdminUser();
         const total = motors.length, rep = motors.filter(m => m.estado === 'REPARADO'), act = motors.filter(m => m.estado === 'ACTIVO').length;
         const onT = rep.filter(m => !m.fechaCierre || !m.fechaLimite || m.fechaCierre <= m.fechaLimite).length;
         const pct = rep.length > 0 ? Math.round((onT / rep.length) * 100) : 100;
@@ -1686,9 +1813,10 @@
             <td class="py-3 px-4 text-right whitespace-nowrap"><div class="inline-flex items-center gap-1.5">
               <button type="button" data-action="print-single" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-semibold">Imprimir QR</button>
               <button type="button" data-action="photos" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-semibold">Fotos (${pc}/${MAX_PHOTOS_PER_MOTOR})</button>
-              <button type="button" data-action="toggle-status" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-xs font-semibold">${isRep ? 'Reactivar' : 'Marcar Reparado'}</button>
+              ${isAdminUser() ? `<button type="button" data-action="edit-motor" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-xs font-semibold">Editar datos</button>` : canRequestMotorEdit ? `<button type="button" data-action="request-motor-edit" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-semibold">Solicitar cambio</button>` : ''}
+              ${currentUser.role === 'recepcion' ? '' : `<button type="button" data-action="toggle-status" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-xs font-semibold">${isRep ? 'Reactivar' : 'Marcar Reparado'}</button>`}
               <button type="button" data-action="timeline" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-[#161b22] hover:bg-slate-700 border border-[#262f3d] text-slate-300 text-xs font-semibold">Bitácora</button>
-              <button type="button" data-action="delete-motor" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-semibold">Eliminar</button>
+              ${isAdminUser() ? `<button type="button" data-action="delete-motor" data-id="${esc(m.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-semibold">Eliminar</button>` : ''}
             </div></td>
           </tr>`;
         }).join('');
@@ -1702,12 +1830,179 @@
           else if (act === 'photos') openPhotosModal(id);
           else if (act === 'timeline') openTimelineModal(id);
           else if (act === 'motor-status') openMotorStatusModal(id);
-          else if (act === 'delete-motor') openConfirmModal('Eliminar Motor', `¿Seguro que deseas eliminar ${id} y todas sus fotos?`, async () => { motors = motors.filter(m => m.id !== id); await deleteMotorFromCloud(id); renderActiveView(); showToast(`Motor ${id} eliminado.`, 'info'); });
+          else if (act === 'edit-motor') openMotorEditModal(id, false);
+          else if (act === 'request-motor-edit') openMotorEditModal(id, true);
+          else if (act === 'delete-motor') {
+            if (!isAdminUser()) { showToast('Solo un administrador puede eliminar motores.', 'error'); return; }
+            openConfirmModal('Eliminar Motor', `¿Seguro que deseas eliminar ${id} y todas sus fotos?`, async () => {
+              try {
+                await deleteMotorFromCloud(id);
+                renderActiveView();
+                showToast(`Motor ${id} eliminado.`, 'info');
+              } catch (error) { showToast(formatFirebaseErrorHelp(error), 'error'); }
+            });
+          }
           else if (act === 'toggle-status') toggleMotorStatus(id);
         }));
       }
 
+      function openMotorEditModal(id, isRequest) {
+        const motor = motors.find(item => item.id === id);
+        if (!motor) return;
+        if (isRequest ? (isAdminUser() || !canAccessTab(currentUser, 'reception')) : !isAdminUser()) {
+          showToast('No tienes permiso para modificar los datos del motor.', 'error');
+          return;
+        }
+        editingMotorId = id;
+        document.getElementById('motor-edit-title').textContent = isRequest ? 'Solicitar autorización de cambio' : 'Editar datos del motor';
+        document.getElementById('motor-edit-sub').textContent = `${motor.id} · ${motor.cliente} · ${motor.equipo}`;
+        document.getElementById('motor-edit-client').value = motor.cliente;
+        document.getElementById('motor-edit-equipment').value = motor.equipo;
+        document.getElementById('motor-edit-serial').value = motor.serie;
+        document.getElementById('motor-edit-priority').value = motor.prioridad;
+        document.getElementById('motor-edit-entry-date').value = motor.fechaIngreso;
+        document.getElementById('motor-edit-deadline').value = motor.fechaLimite;
+        document.getElementById('motor-edit-request-reason-wrap').classList.toggle('hidden', !isRequest);
+        document.getElementById('motor-edit-request-reason').required = isRequest;
+        document.getElementById('motor-edit-request-reason').value = '';
+        document.getElementById('motor-edit-help').textContent = isRequest
+          ? 'El administrador revisará los datos propuestos. No se cambiará el motor hasta que la solicitud sea aprobada y aplicada.'
+          : 'Los cambios quedarán registrados en la bitácora del motor.';
+        document.getElementById('btn-save-motor-edit').textContent = isRequest ? 'Enviar Solicitud' : 'Guardar Cambios';
+        document.getElementById('motor-edit-modal').dataset.mode = isRequest ? 'request' : 'edit';
+        document.getElementById('motor-edit-modal').classList.remove('hidden');
+      }
+
+      function closeMotorEditModal() {
+        editingMotorId = null;
+        document.getElementById('motor-edit-modal').classList.add('hidden');
+        document.getElementById('motor-edit-form').reset();
+      }
+
+      function readMotorEditForm() {
+        return {
+          cliente: document.getElementById('motor-edit-client').value.trim(),
+          equipo: document.getElementById('motor-edit-equipment').value.trim(),
+          serie: document.getElementById('motor-edit-serial').value.trim(),
+          prioridad: document.getElementById('motor-edit-priority').value,
+          fechaIngreso: document.getElementById('motor-edit-entry-date').value,
+          fechaLimite: document.getElementById('motor-edit-deadline').value
+        };
+      }
+
+      async function saveMotorEditForm(event) {
+        event.preventDefault();
+        const motor = motors.find(item => item.id === editingMotorId);
+        if (!motor) { closeMotorEditModal(); return; }
+        const isRequest = document.getElementById('motor-edit-modal').dataset.mode === 'request';
+        if (isRequest ? (isAdminUser() || !canAccessTab(currentUser, 'reception')) : !isAdminUser()) {
+          showToast('No tienes permiso para realizar esta acción.', 'error');
+          return;
+        }
+        if (!isCloudConnected || !rtdb) { showToast('Se requiere conexión a Firebase para continuar.', 'error'); return; }
+        const values = readMotorEditForm();
+        const changes = Object.fromEntries(MOTOR_EDIT_FIELDS
+          .filter(field => values[field.key] !== String(motor[field.key] || ''))
+          .map(field => [field.key, values[field.key]]));
+        if (!Object.keys(changes).length) { showToast('No hay cambios para guardar.', 'info'); return; }
+        if (Object.entries(changes).some(([key, value]) => !value || value.length > MOTOR_EDIT_FIELDS.find(field => field.key === key).maxLength)) {
+          showToast('Revisa los datos: hay campos vacíos o demasiado largos.', 'warning');
+          return;
+        }
+        try {
+          if (isRequest) {
+            const motorKey = safeRtdbKey(motor.id);
+            const activeRequest = motorEditRequests.find(request =>
+              request.uid === currentUser.uid && request.motorKey === motorKey && ['pending', 'approved'].includes(request.status)
+            );
+            if (activeRequest) throw new Error('Ya existe una solicitud abierta para este motor.');
+            const reason = document.getElementById('motor-edit-request-reason').value.trim();
+            if (!reason || reason.length > 500) throw new Error('Escribe un motivo de hasta 500 caracteres.');
+            await rtdb.ref(`tavimsa/motorEditRequests/${currentUser.uid}/${motorKey}`).set({
+              motorId: motor.id,
+              requestedByUid: currentUser.uid,
+              requestedByUsername: currentUser.username,
+              requestedByName: currentUser.nombre || currentUser.username,
+              reason,
+              changes,
+              status: 'pending',
+              createdAt: formatNowTimestamp(),
+              createdAtMs: Date.now()
+            });
+            showToast('Solicitud enviada al administrador.', 'success');
+          } else {
+            const updated = JSON.parse(JSON.stringify(motor));
+            Object.assign(updated, changes);
+            updated.historial = updated.historial || [];
+            updated.historial.push({
+              fecha: formatNowTimestamp(),
+              usuario: currentUser.username,
+              mensaje: `Datos del motor corregidos por administración: ${MOTOR_EDIT_FIELDS.filter(field => Object.prototype.hasOwnProperty.call(changes, field.key)).map(field => field.label).join(', ')}.`
+            });
+            await syncMotorToCloud(updated);
+            motors = motors.map(item => item.id === motor.id ? updated : item);
+            saveMotors(false);
+            renderActiveView();
+            showToast('Datos del motor actualizados y registrados en bitácora.', 'success');
+          }
+          closeMotorEditModal();
+        } catch (error) { showToast(error.message || formatFirebaseErrorHelp(error), 'error'); }
+      }
+
+      async function reviewMotorEditRequest(uid, motorKey, status) {
+        if (!isAdminUser() || !['approved', 'rejected'].includes(status)) {
+          showToast('Solo un administrador puede resolver solicitudes.', 'error');
+          return;
+        }
+        const request = motorEditRequests.find(item => item.uid === uid && item.motorKey === motorKey);
+        if (!request || request.status !== 'pending') { showToast('La solicitud ya no está pendiente.', 'warning'); return; }
+        try {
+          await rtdb.ref(`tavimsa/motorEditRequests/${uid}/${motorKey}`).update({
+            status,
+            reviewedBy: currentUser.username,
+            reviewedAt: formatNowTimestamp()
+          });
+          showToast(status === 'approved' ? 'Se autorizó una edición puntual.' : 'Solicitud rechazada.', status === 'approved' ? 'success' : 'info');
+        } catch (error) { showToast(formatFirebaseErrorHelp(error), 'error'); }
+      }
+
+      async function applyApprovedMotorEdit(motorKey) {
+        if (isAdminUser() || !currentUser || !isCloudConnected || !rtdb) {
+          showToast('No se pudo validar la autorización de edición.', 'error');
+          return;
+        }
+        const request = motorEditRequests.find(item => item.uid === currentUser.uid && item.motorKey === motorKey);
+        if (!request || request.status !== 'approved') { showToast('No existe una autorización vigente para este motor.', 'error'); return; }
+        const motor = motors.find(item => safeRtdbKey(item.id) === motorKey);
+        if (!motor) { showToast('El motor ya no está disponible.', 'error'); return; }
+        try {
+          const requestRef = rtdb.ref(`tavimsa/motorEditRequests/${currentUser.uid}/${motorKey}`);
+          const freshRequest = (await requestRef.once('value')).val();
+          if (!freshRequest || freshRequest.status !== 'approved' || freshRequest.requestedByUid !== currentUser.uid) {
+            throw new Error('La autorización ya fue utilizada o revocada.');
+          }
+          const changes = freshRequest.changes || {};
+          if (!MOTOR_EDIT_FIELDS.some(field => Object.prototype.hasOwnProperty.call(changes, field.key))) {
+            throw new Error('La autorización no contiene cambios válidos.');
+          }
+          const motorRef = rtdb.ref(`tavimsa/motors/${motorKey}`);
+          const historyKey = motorRef.child('historial').push().key;
+          const changedFields = MOTOR_EDIT_FIELDS.filter(field => Object.prototype.hasOwnProperty.call(changes, field.key)).map(field => field.label);
+          await motorRef.update({
+            ...changes,
+            [`historial/${historyKey}`]: {
+              fecha: formatNowTimestamp(),
+              usuario: currentUser.username,
+              mensaje: `Edición autorizada aplicada: ${changedFields.join(', ')}.`
+            }
+          });
+          await requestRef.child('status').set('completed');
+          showToast(`Cambios autorizados aplicados al motor ${motor.id}.`, 'success');
+        } catch (error) { showToast(formatFirebaseErrorHelp(error), 'error'); }
+      }
+
       function openMotorStatusModal(id) {
+        if (currentUser?.role === 'recepcion') { showToast('Recepción no puede modificar el estado de los motores.', 'error'); return; }
         const m = motors.find(x => x.id === id); if (!m) return;
         document.getElementById('motor-status-modal-sub').textContent = `${m.id} · ${m.cliente} · ${m.equipo}`;
         document.getElementById('motor-status-state').value = m.estado === 'DETENIDO' ? 'DETENIDO' : 'ACTIVO';
@@ -1717,6 +2012,7 @@
       }
 
       async function saveMotorStatus() {
+        if (currentUser?.role === 'recepcion') { showToast('Recepción no puede modificar el estado de los motores.', 'error'); return; }
         const sub = document.getElementById('motor-status-modal-sub').textContent;
         const id = sub.split(' · ')[0];
         const m = motors.find(x => x.id === id); if (!m) return;
@@ -1752,6 +2048,7 @@
       }
 
       async function toggleMotorStatus(id) {
+        if (currentUser?.role === 'recepcion') { showToast('Recepción no puede modificar el estado de los motores.', 'error'); return; }
         const m = motors.find(x => x.id === id); if (!m) return;
         const ts = formatNowTimestamp();
         if (m.estado === 'REPARADO') {
@@ -1914,6 +2211,8 @@
       /* MODULE E: USUARIOS Y PERMISOS GRANULARES                            */
       /* ------------------------------------------------------------------- */
       function renderPermissionBuilder(containerEl, perms, prefix) {
+        const roleSelectId = prefix === 'newp' ? 'new-user-role' : 'edit-perms-role';
+        const isReceptionRole = document.getElementById(roleSelectId)?.value === 'recepcion';
         const p = clonePerms(perms);
         containerEl.innerHTML = `
           <div>
@@ -1942,6 +2241,13 @@
           const w = document.getElementById(`${prefix}-stages-wrap`), isAll = r.value === 'all' && r.checked;
           w.classList.toggle('opacity-40', isAll); w.classList.toggle('pointer-events-none', isAll);
         }));
+        if (isReceptionRole) {
+          const note = document.createElement('p');
+          note.className = 'rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200';
+          note.textContent = 'Este rol queda limitado a registrar motores. Las correcciones requieren autorización individual del administrador.';
+          containerEl.prepend(note);
+          containerEl.querySelectorAll('input').forEach(input => { input.disabled = true; });
+        }
       }
 
       function readPermissionBuilder(containerEl, prefix) {
@@ -1956,12 +2262,14 @@
         const p = getUserPermissions(u), out = [];
         const tl = p.tabs.map(t => TAB_DEFS.find(d => d.id === t)?.label || t);
         if (tl.length) out.push(`Vistas: ${tl.join(', ')}`);
+        if (u.role === 'recepcion') out.push('Alta de motores · cambios con autorización');
         if (p.tabs.includes('scanner')) out.push(p.scannerMode === 'all' ? 'QR: 14 etapas' : `QR: ${(p.allowedStages || []).map(k => STAGES.find(s => s.key === k)?.name || k).join(', ') || 'Ninguna'}`);
         if (p.canUploadPhotos || p.canDeletePhotos) { const f = []; if (p.canUploadPhotos) f.push('Subir'); if (p.canDeletePhotos) f.push('Eliminar'); out.push(`Fotos: ${f.join(' + ')}`); }
         return out.join(' · ') || 'Sin permisos';
       }
 
       function renderUsersModule() {
+        renderMotorEditRequests();
         const nb = document.getElementById('new-user-perms-box');
         if (nb && !nb.dataset.initialized) { nb.dataset.initialized = '1'; renderPermissionBuilder(nb, ROLE_TEMPLATES[document.getElementById('new-user-role').value].permissions, 'newp'); }
         const tbody = document.getElementById('users-table-body');
@@ -2228,6 +2536,7 @@
           if (e.key === 'Escape') {
             if (!document.getElementById('lightbox-modal').classList.contains('hidden')) document.getElementById('lightbox-modal').classList.add('hidden');
             else if (!document.getElementById('photos-modal').classList.contains('hidden')) closePhotosModal();
+            else if (!document.getElementById('motor-edit-modal').classList.contains('hidden')) closeMotorEditModal();
             else if (!document.getElementById('edit-perms-modal').classList.contains('hidden')) document.getElementById('edit-perms-modal').classList.add('hidden');
             else if (printStudio.isOpen) closePrintStudio();
             else if (document.body.classList.contains('tv-fullscreen-active')) exitTVFullscreen();
@@ -2250,6 +2559,7 @@
 
         document.getElementById('reception-form').addEventListener('submit', async (e) => {
           e.preventDefault();
+          if (!canAccessTab(currentUser, 'reception')) { showToast('No tienes permiso para registrar motores.', 'error'); return; }
           const id = document.getElementById('rec-folio').value.trim().toUpperCase();
           if (motors.some(m => m.id.toUpperCase() === id)) { showToast(`El folio ${id} ya existe.`, 'error'); return; }
           const cliente = document.getElementById('rec-cliente').value.trim(), equipo = document.getElementById('rec-equipo').value.trim(), serie = document.getElementById('rec-serie').value.trim(), prioridad = document.getElementById('rec-prioridad').value, fechaLimite = document.getElementById('rec-fecha-limite').value, nowTs = formatNowTimestamp();
@@ -2260,7 +2570,14 @@
             etapas: createDefaultEtapas({ recepcion: { status: 'finalizado', responsable: currentUser.nombre || currentUser.username, nota: 'Motor ingresado en Recepción.', updatedAt: nowTs } }),
             historial: [{ fecha: nowTs, usuario: currentUser.username, mensaje: `Motor registrado (${PRIORITIES[prioridad].label}).` }]
           };
-          motors.unshift(nm); await syncMotorToCloud(nm);
+          motors.unshift(nm);
+          try { await syncMotorToCloud(nm); }
+          catch (error) {
+            motors = motors.filter(motor => motor.id !== nm.id);
+            renderReceptionModule();
+            showToast(formatFirebaseErrorHelp(error), 'error');
+            return;
+          }
           e.target.reset(); document.getElementById('rec-folio').value = getNextFolio(); document.getElementById('rec-fecha-limite').value = addDaysISO(5);
           renderReceptionModule(); showToast(`Motor ${nm.id} guardado.`, 'success'); openPrintStudio('single', nm.id);
         });
@@ -2290,7 +2607,9 @@
           e.preventDefault();
           const username = document.getElementById('new-user-username').value.trim().toLowerCase(), nombre = document.getElementById('new-user-name').value.trim(), pw = document.getElementById('new-user-password').value, role = document.getElementById('new-user-role').value;
           if (users.some(u => u.username.toLowerCase() === username)) { showToast(`El usuario "${username}" ya existe.`, 'error'); return; }
-          const perms = readPermissionBuilder(document.getElementById('new-user-perms-box'), 'newp');
+          const perms = role === 'recepcion'
+            ? clonePerms(ROLE_TEMPLATES.recepcion.permissions)
+            : readPermissionBuilder(document.getElementById('new-user-perms-box'), 'newp');
           if (!perms.tabs.length) { showToast('Selecciona al menos una pantalla visible para el usuario.', 'warning'); return; }
           try {
             await createUserInCloud({ username, nombre, role, permissions: perms, password: pw });
@@ -2316,9 +2635,11 @@
         document.getElementById('btn-cancel-edit-perms').addEventListener('click', closeEditPerms);
         document.getElementById('btn-save-edit-perms').addEventListener('click', async () => {
           const target = users.find(u => u.username === editingPermsUsername); if (!target) return;
-          const perms = readPermissionBuilder(document.getElementById('edit-perms-box'), 'editp');
-          if (!perms.tabs.length) { showToast('El usuario debe tener al menos una pantalla visible.', 'warning'); return; }
           const nextRole = document.getElementById('edit-perms-role').value;
+          const perms = nextRole === 'recepcion'
+            ? clonePerms(ROLE_TEMPLATES.recepcion.permissions)
+            : readPermissionBuilder(document.getElementById('edit-perms-box'), 'editp');
+          if (!perms.tabs.length) { showToast('El usuario debe tener al menos una pantalla visible.', 'warning'); return; }
           if (target.uid === currentUser.uid && nextRole !== 'admin') { showToast('No puedes quitarte el rol de administrador.', 'warning'); return; }
           if (target.active && target.role === 'admin' && nextRole !== 'admin' && users.filter(u => u.active && u.role === 'admin').length <= 1) {
             showToast('No se puede quitar el rol del último administrador activo.', 'warning'); return;
@@ -2360,6 +2681,9 @@
 
         /* Generic Modals */
         document.getElementById('btn-close-timeline').addEventListener('click', () => document.getElementById('timeline-modal').classList.add('hidden'));
+        document.getElementById('btn-close-motor-edit').addEventListener('click', closeMotorEditModal);
+        document.getElementById('btn-cancel-motor-edit').addEventListener('click', closeMotorEditModal);
+        document.getElementById('motor-edit-form').addEventListener('submit', saveMotorEditForm);
         document.getElementById('confirm-modal-cancel').addEventListener('click', () => { pendingConfirmCallback = null; document.getElementById('confirm-modal').classList.add('hidden'); });
         document.getElementById('confirm-modal-ok').addEventListener('click', async () => { const cb = pendingConfirmCallback; pendingConfirmCallback = null; document.getElementById('confirm-modal').classList.add('hidden'); if (typeof cb === 'function') await cb(); });
         const cpm = () => { passwordChangeTargetUsername = null; document.getElementById('password-modal').classList.add('hidden'); };
