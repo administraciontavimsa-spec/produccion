@@ -23,6 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-database-compat.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -347,7 +348,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div><label class="block text-[11px] font-semibold text-slate-400 mb-1">Usuario *</label><input id="new-user-username" type="text" required placeholder="Ej. almacen2" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
               <div><label class="block text-[11px] font-semibold text-slate-400 mb-1">Nombre Completo *</label><input id="new-user-name" type="text" required placeholder="Nombre del empleado" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
-              <div><label class="block text-[11px] font-semibold text-slate-400 mb-1">Contraseña *</label><input id="new-user-password" type="password" required minlength="4" placeholder="Mínimo 4 caracteres" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
+              <div><label class="block text-[11px] font-semibold text-slate-400 mb-1">Contraseña *</label><input id="new-user-password" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full px-3.5 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white" /></div>
               <div>
                 <label class="block text-[11px] font-semibold text-slate-400 mb-1">Plantilla de Rol</label>
                 <select id="new-user-role" class="w-full px-3 py-2.5 rounded-xl bg-[#161b22] border border-[#262f3d] text-sm text-white">
@@ -589,18 +590,17 @@
       'use strict';
 
       const FIREBASE_CONFIG = {
-        apiKey: "AIzaSyA43rhViE2KDIxfmUoLWd32Wf9HMUnkicM",
-        authDomain: "produccion-1e4d5.firebaseapp.com",
-        databaseURL: "https://produccion-1e4d5-default-rtdb.firebaseio.com",
-        projectId: "produccion-1e4d5",
-        storageBucket: "produccion-1e4d5.firebasestorage.app",
-        messagingSenderId: "1060377921023",
-        appId: "1:1060377921023:web:6288341651c9f89e5253ca",
-        measurementId: "G-44HXPCCQLN"
+        apiKey: "AIzaSyDeGQkNkgFgj-wPNCIW-55rSTHDGHdmkM4",
+        authDomain: "monitoreo-de-produccion-18350.firebaseapp.com",
+        databaseURL: "https://monitoreo-de-produccion-18350-default-rtdb.firebaseio.com",
+        projectId: "monitoreo-de-produccion-18350",
+        storageBucket: "monitoreo-de-produccion-18350.firebasestorage.app",
+        messagingSenderId: "266473923186",
+        appId: "1:266473923186:web:3319389d398c1f651518eb",
+        measurementId: "G-Z311T2E37T"
       };
-      const FIREBASE_APP_NAME = 'tavimsa-produccion';
 
-      const STORAGE_KEYS = { USERS: 'tavimsa_users_v2', MOTORS: 'tavimsa_motors_v2', PHOTOS: 'tavimsa_photos_v1', SESSION: 'tavimsa_session_v1', TAB_SESSION: 'tavimsa_tab_session_v1' };
+      const STORAGE_KEYS = { MOTORS: 'tavimsa_motors_v2', PHOTOS: 'tavimsa_photos_v1', SESSION: 'tavimsa_session_v1', TAB_SESSION: 'tavimsa_tab_session_v1' };
       const MAX_PHOTOS_PER_MOTOR = 30;
       const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 
@@ -662,57 +662,44 @@
         10: { count: 10, cols: 2, rows: 5, tag: 'Mini',       orient: 'horizontal' }
       };
 
-      let users = [], motors = [], currentUser = null, activeTab = null, scannedMotorId = null, restoredActiveTab = null;
+      let users = [], motors = [], currentUser = null, activeTab = null, scannedMotorId = null;
       let html5QrInstance = null, cameraRunning = false, cameraBusy = false, isProcessingScan = false, availableCameras = [];
-      let rtdb = null, isCloudConnected = false, rtdbListenersAttached = false;
+      let rtdb = null, firebaseAuth = null, isCloudConnected = false, authStateHandler = null;
+      let usersRef = null, permissionsRef = null, motorsRef = null, profileRef = null;
       let activePhotoMotorId = null, activePhotoRef = null, activeMotorPhotos = [], photosLoading = false;
       let editingPermsUsername = null, pendingConfirmCallback = null, passwordChangeTargetUsername = null, clockInterval = null, inactivityTimer = null;
       const qrDataUrlCache = new Map();
       const printStudio = { isOpen: false, mode: 'batch', selectedBatchIds: new Set(), singleMotorId: '', singleCopies: 1, perPage: 6, currentPage: 1 };
       const syncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('tavimsa_sync_channel') : null;
 
-      function sha256PureJS(ascii) {
-        function r(v, a) { return (v >>> a) | (v << (32 - a)); }
-        const mp = Math.pow, mw = mp(2, 32), lp = 'length';
-        let i, j, res = '', words = [], abl = ascii[lp] * 8, h = [], k = [], pc = 0, ic = {};
-        for (let c = 2; pc < 64; c++) if (!ic[c]) { for (i = 0; i < 313; i += c) ic[i] = c; h[pc] = (mp(c, 0.5) * mw) | 0; k[pc++] = (mp(c, 1 / 3) * mw) | 0; }
-        ascii += '\x80';
-        while (ascii[lp] % 64 - 56) ascii += '\x00';
-        for (i = 0; i < ascii[lp]; i++) { j = ascii.charCodeAt(i); if (j >> 8) return ''; words[i >> 2] |= j << ((3 - i) % 4) * 8; }
-        words[words[lp]] = ((abl / mw) | 0); words[words[lp]] = abl;
-        for (j = 0; j < words[lp];) {
-          const w = words.slice(j, j += 16), oh = h.slice(0);
-          for (i = 0; i < 64; i++) {
-            const w15 = w[i - 15], w2 = w[i - 2], a = h[0], e = h[4];
-            const t1 = h[7] + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & h[5]) ^ ((~e) & h[6])) + k[i] + (w[i] = (i < 16) ? w[i] : (w[i - 16] + (r(w15, 7) ^ r(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (r(w2, 17) ^ r(w2, 19) ^ (w2 >>> 10))) | 0);
-            const t2 = (r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & h[1]) ^ (a & h[2]) ^ (h[1] & h[2]));
-            h.unshift((t1 + t2) | 0); h[4] = (h[4] + t1) | 0;
-          }
-          for (i = 0; i < 8; i++) h[i] = (h[i] + oh[i]) | 0;
-        }
-        for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { const b = (h[i] >> (j * 8)) & 255; res += ((b < 16) ? 0 : '') + b.toString(16); }
-        return res;
-      }
-
-      async function hashPassword(plain) {
-        try {
-          if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
-            const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(plain));
-            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-          }
-        } catch (err) {}
-        return sha256PureJS(unescape(encodeURIComponent(plain)));
-      }
-
       function esc(str) { return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
       function safeRtdbKey(key) { return String(key || 'item').replace(/[.#$\[\]\/]/g, '_'); }
+      function permissionList(value, allowedValues) {
+        const values = Array.isArray(value)
+          ? value.filter(item => typeof item === 'string')
+          : value && typeof value === 'object'
+            ? Object.entries(value).filter(([, enabled]) => enabled === true).map(([key]) => key)
+            : [];
+        return [...new Set(values)].filter(item => !allowedValues || allowedValues.includes(item));
+      }
       function clonePerms(p) {
+        const tabs = permissionList(p?.tabs, TAB_DEFS.map(tab => tab.id));
         return {
-          tabs: Array.isArray(p?.tabs) ? [...p.tabs] : ['tv'],
+          tabs: tabs.length ? tabs : ['tv'],
           scannerMode: p?.scannerMode === 'all' ? 'all' : 'specific',
-          allowedStages: Array.isArray(p?.allowedStages) ? [...p.allowedStages] : [],
+          allowedStages: permissionList(p?.allowedStages, STAGES.map(stage => stage.key)),
           canUploadPhotos: Boolean(p?.canUploadPhotos),
           canDeletePhotos: Boolean(p?.canDeletePhotos)
+        };
+      }
+      function permissionsForDatabase(value) {
+        const permissions = clonePerms(value);
+        return {
+          tabs: Object.fromEntries(permissions.tabs.map(key => [key, true])),
+          scannerMode: permissions.scannerMode,
+          allowedStages: Object.fromEntries((permissions.allowedStages.length ? permissions.allowedStages : ['_empty']).map(key => [key, true])),
+          canUploadPhotos: permissions.canUploadPhotos,
+          canDeletePhotos: permissions.canDeletePhotos
         };
       }
       function getUserPermissions(user) {
@@ -831,62 +818,6 @@
         return `MT-${yr}-${String(max + 1).padStart(3, '0')}`;
       }
 
-      async function buildDefaultUsersList() {
-        return [
-          { username: 'admin',          nombre: 'Administrador General',         role: 'admin',    permissions: clonePerms(ROLE_TEMPLATES.admin.permissions),    passwordHash: await hashPassword('tavimsa2026'), createdAt: toISODate(new Date()) },
-          { username: 'almacen',        nombre: 'Encargado de Almacén',          role: 'almacen',  permissions: clonePerms(ROLE_TEMPLATES.almacen.permissions),  passwordHash: await hashPassword('almacen2026'), createdAt: toISODate(new Date()) },
-          { username: 'operador_fotos', nombre: 'Operador Evidencia Fotográfica',role: 'fotos',    permissions: clonePerms(ROLE_TEMPLATES.fotos.permissions),    passwordHash: await hashPassword('fotos2026'),   createdAt: toISODate(new Date()) },
-          { username: 'operador',       nombre: 'Operador Pantalla TV',          role: 'operador', permissions: clonePerms(ROLE_TEMPLATES.operador.permissions), passwordHash: await hashPassword('tv2026'),      createdAt: toISODate(new Date()) }
-        ];
-      }
-
-      async function seedUsersIfEmpty() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEYS.USERS);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              users = parsed.filter(u => u && u.username !== 'jefe');
-              migrateLegacyRolePermissions();
-              return;
-            }
-          }
-        } catch (e) {}
-        users = await buildDefaultUsersList();
-        migrateLegacyRolePermissions();
-        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-      }
-
-      function migrateLegacyRolePermissions() {
-        let changed = false;
-        users.forEach(user => {
-          if (user.role === 'supervisor') {
-            const p = clonePerms(user.permissions || ROLE_TEMPLATES.supervisor.permissions);
-            if (!p.tabs.includes('reception')) p.tabs.push('reception');
-            if (!p.tabs.includes('photos')) p.tabs.push('photos');
-            if (!p.tabs.includes('scanner')) p.tabs.push('scanner');
-            p.scannerMode = 'all';
-            p.allowedStages = STAGES.map(s => s.key);
-            p.canUploadPhotos = true;
-            if (JSON.stringify(user.permissions) !== JSON.stringify(p)) {
-              user.permissions = p;
-              changed = true;
-            }
-          }
-          if (user.role === 'admin') {
-            const p = clonePerms(ROLE_TEMPLATES.admin.permissions);
-            if (JSON.stringify(user.permissions) !== JSON.stringify(p)) {
-              user.permissions = p;
-              changed = true;
-            }
-          }
-        });
-        if (changed) {
-          localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-          if (rtdb) users.forEach(user => syncUserToCloud(user));
-        }
-      }
-
       function seedMotorsIfEmpty() {
         try {
           const raw = localStorage.getItem(STORAGE_KEYS.MOTORS);
@@ -957,104 +888,218 @@
 
       function formatFirebaseErrorHelp(err) {
         const raw = String(err?.code || err?.message || err || 'Error desconocido');
-        if (/permission_denied|permission/i.test(raw)) return `Firebase bloqueó el acceso (${raw}). Revisa las Reglas de Realtime Database (".read": true, ".write": true).`;
+        if (/permission_denied|permission/i.test(raw)) return `Firebase bloqueó el acceso (${raw}). Verifica que la cuenta esté activa y que las reglas estén publicadas.`;
         if (/Tiempo agotado/i.test(raw)) return `No hubo respuesta de Firebase (${raw}). Verifica tu conexión a internet.`;
         return `Detalle Firebase: ${raw}`;
       }
 
+      function detachCloudListeners() {
+        [usersRef, permissionsRef, motorsRef, profileRef].forEach(ref => { if (ref) ref.off(); });
+        usersRef = null;
+        permissionsRef = null;
+        motorsRef = null;
+        profileRef = null;
+        isCloudConnected = false;
+      }
+
+      async function refreshAdminUsers() {
+        if (!currentUser || currentUser.profileRole !== 'admin' || !rtdb) return;
+        const [profileSnap, permissionSnap] = await Promise.all([
+          rtdb.ref('tavimsa/users').once('value'),
+          rtdb.ref('tavimsa/permissions').once('value')
+        ]);
+        const profiles = profileSnap.val() || {};
+        const permissions = permissionSnap.val() || {};
+        users = Object.entries(profiles).map(([uid, profile]) => {
+          const access = permissions[uid] || {};
+          const legacyRole = access.legacyRole || profile.rol;
+          return {
+            uid,
+            username: String(access.username || '').toLowerCase(),
+            nombre: profile.nombre || access.username || '',
+            role: legacyRole,
+            active: profile.activo === true,
+            permissions: clonePerms(access.permissions || ROLE_TEMPLATES[legacyRole]?.permissions || ROLE_TEMPLATES.custom.permissions)
+          };
+        }).filter(user => user.username);
+        if (activeTab === 'users') renderUsersModule();
+      }
+
+      async function startAuthenticatedData(authUser) {
+        detachCloudListeners();
+        const profileSnapshot = await withTimeout(rtdb.ref(`tavimsa/users/${authUser.uid}`).once('value'), 9000, 'perfil');
+        const profile = profileSnapshot.val();
+        if (!profile || profile.activo !== true || profile.empresaId !== 'tavimsa' || !['admin', 'operador'].includes(profile.rol)) {
+          await firebaseAuth.signOut();
+          const error = document.getElementById('login-error');
+          error.textContent = 'Cuenta sin perfil activo. Contacta al administrador.';
+          error.classList.remove('hidden');
+          return;
+        }
+        const permissionSnapshot = await withTimeout(rtdb.ref(`tavimsa/permissions/${authUser.uid}`).once('value'), 9000, 'permisos');
+        const access = permissionSnapshot.val() || {};
+        const username = String(access.username || authUser.email?.split('@')[0] || '').toLowerCase();
+        const legacyRole = access.legacyRole || profile.rol;
+        currentUser = {
+          uid: authUser.uid,
+          username,
+          nombre: profile.nombre || username,
+          role: legacyRole,
+          profileRole: profile.rol,
+          activo: profile.activo,
+          empresaId: profile.empresaId,
+          permissions: clonePerms(access.permissions || ROLE_TEMPLATES[legacyRole]?.permissions || ROLE_TEMPLATES.custom.permissions)
+        };
+        if (profile.rol === 'admin' && !access.permissions) currentUser.permissions = clonePerms(ROLE_TEMPLATES.admin.permissions);
+
+        profileRef = rtdb.ref(`tavimsa/users/${authUser.uid}`);
+        profileRef.on('value', snap => {
+          const latest = snap.val();
+          if (!latest || latest.activo !== true || latest.empresaId !== 'tavimsa') {
+            showToast('La cuenta fue desactivada. Se cerrará la sesión.', 'warning');
+            firebaseAuth.signOut().catch(err => showToast(formatFirebaseErrorHelp(err), 'error'));
+          }
+        }, err => {
+          showToast(`No se pudo validar el estado de la cuenta: ${formatFirebaseErrorHelp(err)}`, 'error');
+          firebaseAuth.signOut().catch(signOutError => showToast(formatFirebaseErrorHelp(signOutError), 'error'));
+        });
+
+        if (profile.rol === 'admin') {
+          usersRef = rtdb.ref('tavimsa/users');
+          permissionsRef = rtdb.ref('tavimsa/permissions');
+          const onAdminUsersChanged = () => refreshAdminUsers().catch(err => showToast(formatFirebaseErrorHelp(err), 'error'));
+          usersRef.on('value', onAdminUsersChanged, err => showToast(formatFirebaseErrorHelp(err), 'error'));
+          permissionsRef.on('value', onAdminUsersChanged, err => showToast(formatFirebaseErrorHelp(err), 'error'));
+          await refreshAdminUsers();
+        } else {
+          users = [];
+        }
+        isCloudConnected = true;
+        enterApp();
+        motorsRef = rtdb.ref('tavimsa/motors');
+        motorsRef.on('value', snap => {
+          const val = snap.val();
+          motors = val && typeof val === 'object'
+            ? Object.values(val).map(normalizeMotor).filter(Boolean).sort((a, b) => String(b.id).localeCompare(String(a.id)))
+            : [];
+          localStorage.setItem(STORAGE_KEYS.MOTORS, JSON.stringify(motors));
+          persistCompletedRepairs().catch(err => showToast(formatFirebaseErrorHelp(err), 'error'));
+          updateCloudBadges('cloud', 'Firebase En Vivo');
+          renderActiveView();
+          if (printStudio.isOpen) renderPrintStudio();
+        }, err => {
+          isCloudConnected = false;
+          motors = [];
+          renderActiveView();
+          updateCloudBadges('error', 'Sin acceso a producción', formatFirebaseErrorHelp(err));
+        });
+      }
+
+      async function handleAuthStateChange(authUser) {
+        detachCloudListeners();
+        currentUser = null;
+        users = [];
+        motors = [];
+        activeTab = null;
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('login-view').classList.remove('hidden');
+        if (!authUser) {
+          localStorage.removeItem(STORAGE_KEYS.MOTORS);
+          updateCloudBadges('local', 'Inicia sesión para conectar');
+          return;
+        }
+        updateCloudBadges('local', 'Validando perfil...');
+        try {
+          await startAuthenticatedData(authUser);
+        } catch (err) {
+          currentUser = null;
+          motors = [];
+          document.getElementById('app-shell').classList.add('hidden');
+          document.getElementById('login-view').classList.remove('hidden');
+          updateCloudBadges('error', 'No se pudo validar la cuenta', formatFirebaseErrorHelp(err));
+          showToast('No se pudo validar tu cuenta. El acceso permanece bloqueado.', 'error');
+        }
+      }
+
       async function connectFirebaseRealtime() {
-        if (typeof firebase === 'undefined') {
-          updateCloudBadges('error', 'Sin SDK Firebase', 'No se pudo cargar Firebase desde gstatic.com.');
+        if (typeof firebase === 'undefined' || !firebase.auth || !firebase.database) {
+          updateCloudBadges('error', 'Sin SDK Firebase', 'No se pudieron cargar Firebase Authentication y Realtime Database.');
           return;
         }
         try {
-          const firebaseApp = firebase.apps.find(app => app.name === FIREBASE_APP_NAME)
-            || firebase.initializeApp(FIREBASE_CONFIG, FIREBASE_APP_NAME);
-          if (firebaseApp.options.projectId !== FIREBASE_CONFIG.projectId
-            || firebaseApp.options.databaseURL !== FIREBASE_CONFIG.databaseURL) {
-            throw new Error(`La aplicación Firebase no apunta al proyecto ${FIREBASE_CONFIG.projectId}.`);
-          }
-          rtdb = firebaseApp.database();
+          if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+          rtdb = firebase.database();
+          firebaseAuth = firebase.auth();
           updateCloudBadges('local', 'Conectando con Firebase...');
-
-          const seededSnap = await withTimeout(rtdb.ref('tavimsa/seeded').once('value'), 9000, 'lectura inicial');
-          if (!seededSnap.exists()) {
-            const uMap = {}, mMap = {};
-            users.forEach(u => { uMap[safeRtdbKey(u.username)] = JSON.parse(JSON.stringify(u)); });
-            motors.forEach(m => { mMap[safeRtdbKey(m.id)] = JSON.parse(JSON.stringify(m)); });
-            await withTimeout(rtdb.ref('tavimsa').set({ seeded: true, migrated_v2: true, users: uMap, motors: mMap }), 9000, 'carga inicial');
-          } else {
-            const migSnap = await withTimeout(rtdb.ref('tavimsa/migrated_v2').once('value'), 6000, 'migración');
-            if (!migSnap.exists()) {
-              await rtdb.ref('tavimsa/users/jefe').remove();
-              const defUsers = await buildDefaultUsersList();
-              for (const u of defUsers) {
-                if (u.username === 'almacen' || u.username === 'operador_fotos') {
-                  const s = await rtdb.ref(`tavimsa/users/${safeRtdbKey(u.username)}`).once('value');
-                  if (!s.exists()) await rtdb.ref(`tavimsa/users/${safeRtdbKey(u.username)}`).set(u);
-                }
-              }
-              await rtdb.ref('tavimsa/migrated_v2').set(true);
-            }
-          }
-
-          if (!rtdbListenersAttached) {
-            rtdbListenersAttached = true;
-            rtdb.ref('tavimsa/users').on('value', (snap) => {
-              const val = snap.val();
-              if (val && typeof val === 'object') {
-                users = Object.values(val).filter(u => u && u.username !== 'jefe');
-                migrateLegacyRolePermissions();
-                localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-                if (currentUser) {
-                  const up = users.find(u => u.username === currentUser.username);
-                  if (up) {
-                    currentUser = up;
-                    renderNavTabs();
-                    if (!canAccessTab(currentUser, activeTab)) setActiveTab(getDefaultTabForUser(currentUser));
-                  }
-                }
-                if (activeTab === 'users') renderUsersModule();
-              }
-            }, (err) => updateCloudBadges('error', 'Error Reglas Firebase', formatFirebaseErrorHelp(err)));
-
-            rtdb.ref('tavimsa/motors').on('value', (snap) => {
-              const val = snap.val();
-              motors = (val && typeof val === 'object')
-                ? Object.values(val).map(normalizeMotor).filter(Boolean).sort((a, b) => String(b.id).localeCompare(String(a.id)))
-                : [];
-              localStorage.setItem(STORAGE_KEYS.MOTORS, JSON.stringify(motors));
-              persistCompletedRepairs();
-              isCloudConnected = true;
-              updateCloudBadges('cloud', 'Firebase En Vivo');
-              renderActiveView();
-              if (printStudio.isOpen) renderPrintStudio();
-            }, (err) => {
-              isCloudConnected = false;
-              const msg = formatFirebaseErrorHelp(err);
-              updateCloudBadges('error', 'Sin permiso en Firebase', msg);
-              showToast(msg, 'error');
-            });
-          }
-          isCloudConnected = true;
-          updateCloudBadges('cloud', 'Firebase En Vivo');
+          if (authStateHandler) authStateHandler();
+          authStateHandler = firebaseAuth.onAuthStateChanged(handleAuthStateChange, err => {
+            updateCloudBadges('error', 'Error de autenticación', formatFirebaseErrorHelp(err));
+          });
         } catch (err) {
           isCloudConnected = false;
           const helpMsg = formatFirebaseErrorHelp(err);
-          updateCloudBadges('error', 'Error Firebase (Modo Local)', helpMsg);
+          updateCloudBadges('error', 'Error al conectar Firebase', helpMsg);
           showToast(helpMsg, 'error');
         }
       }
 
-      function saveUsers(b = true) { localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users)); if (b && syncChannel) syncChannel.postMessage({ type: 'SYNC_USERS' }); }
       function saveMotors(b = true) { localStorage.setItem(STORAGE_KEYS.MOTORS, JSON.stringify(motors)); if (b && syncChannel) syncChannel.postMessage({ type: 'SYNC_MOTORS' }); }
+      function historiesMatchPrefix(previous, next) {
+        return next.length >= previous.length && previous.every((entry, index) => JSON.stringify(entry) === JSON.stringify(next[index]));
+      }
+
       async function syncMotorToCloud(m) {
         if (isRepairComplete(m) && m.estado !== 'DETENIDO') {
           m.estado = 'REPARADO';
           m.fechaCierre = m.fechaCierre || toISODate(new Date());
         }
+        if (!rtdb || !firebaseAuth?.currentUser || !currentUser || !isCloudConnected) {
+          throw new Error('Se requiere una sesión activa y conexión a Firebase para guardar cambios.');
+        }
+        const motorRef = rtdb.ref(`tavimsa/motors/${safeRtdbKey(m.id)}`);
+        const nextMotor = JSON.parse(JSON.stringify(m));
+        if (currentUser.profileRole === 'admin') {
+          await motorRef.set(nextMotor);
+        } else {
+          const snapshot = await motorRef.once('value');
+          if (!snapshot.exists()) {
+            await motorRef.set(nextMotor);
+          } else {
+            const oldRaw = snapshot.val();
+            const oldMotor = normalizeMotor(oldRaw);
+            const oldHistory = Array.isArray(oldRaw.historial) ? oldRaw.historial : Object.values(oldRaw.historial || {});
+            const nextHistory = Array.isArray(nextMotor.historial) ? nextMotor.historial : Object.values(nextMotor.historial || {});
+            if (!historiesMatchPrefix(oldHistory, nextHistory)) throw new Error('El historial guardado es inmutable para operadores.');
+            ['id', 'cliente', 'equipo', 'serie', 'prioridad', 'fechaIngreso', 'fechaLimite'].forEach(key => {
+              if (JSON.stringify(oldMotor[key]) !== JSON.stringify(nextMotor[key])) {
+                throw new Error('Los operadores no pueden cambiar los datos de identificación del motor.');
+              }
+            });
+            const updates = {};
+            ['estado', 'fechaCierre', 'entregado', 'fechaEntrega', 'detenidoRazon', 'detenidoComentario', 'detenidoFecha'].forEach(key => {
+              if (JSON.stringify(oldMotor[key]) !== JSON.stringify(nextMotor[key])) updates[key] = nextMotor[key];
+            });
+            STAGES.forEach(stage => {
+              if (JSON.stringify(oldMotor.etapas?.[stage.key]) !== JSON.stringify(nextMotor.etapas?.[stage.key])) {
+                updates[`etapas/${stage.key}`] = nextMotor.etapas[stage.key];
+              }
+            });
+            ['electrico', 'mecanico', 'fracciones'].forEach(key => {
+              if (oldMotor.almacenChecklist?.[key] !== nextMotor.almacenChecklist?.[key]) {
+                updates[`almacenChecklist/${key}`] = nextMotor.almacenChecklist[key];
+              }
+            });
+            if (nextHistory.length > oldHistory.length) {
+              const indexes = Object.keys(oldRaw.historial || {}).map(Number).filter(Number.isInteger);
+              let nextIndex = indexes.length ? Math.max(...indexes) + 1 : 0;
+              nextHistory.slice(oldHistory.length).forEach(entry => {
+                updates[`historial/${nextIndex++}`] = entry;
+              });
+            }
+            if (Object.keys(updates).length) await motorRef.update(updates);
+          }
+        }
         saveMotors(true);
-        if (rtdb) try { await rtdb.ref(`tavimsa/motors/${safeRtdbKey(m.id)}`).set(JSON.parse(JSON.stringify(m))); } catch (e) { showToast(formatFirebaseErrorHelp(e), 'error'); }
       }
 
       async function persistCompletedRepairs() {
@@ -1068,7 +1113,7 @@
         });
         if (changed) {
           saveMotors(true);
-          if (rtdb) {
+          if (rtdb && firebaseAuth?.currentUser && currentUser?.profileRole === 'admin') {
             await Promise.all(motors.filter(isRepairComplete).map(m =>
               rtdb.ref(`tavimsa/motors/${safeRtdbKey(m.id)}`).set(JSON.parse(JSON.stringify(m)))
             ));
@@ -1077,46 +1122,112 @@
         }
       }
       async function deleteMotorFromCloud(id) {
+        if (currentUser?.profileRole !== 'admin' || !isCloudConnected) throw new Error('Solo un administrador activo puede eliminar registros.');
+        await Promise.all([
+          rtdb.ref(`tavimsa/motors/${safeRtdbKey(id)}`).remove(),
+          rtdb.ref(`tavimsa/photos/${safeRtdbKey(id)}`).remove()
+        ]);
+        motors = motors.filter(motor => motor.id !== id);
         saveMotors(true);
-        try { const al = JSON.parse(localStorage.getItem(STORAGE_KEYS.PHOTOS) || '{}'); delete al[id]; localStorage.setItem(STORAGE_KEYS.PHOTOS, JSON.stringify(al)); } catch (e) {}
-        if (rtdb) try { await Promise.all([rtdb.ref(`tavimsa/motors/${safeRtdbKey(id)}`).remove(), rtdb.ref(`tavimsa/photos/${safeRtdbKey(id)}`).remove()]); } catch (e) { showToast(formatFirebaseErrorHelp(e), 'error'); }
       }
-      async function syncUserToCloud(u) { saveUsers(true); if (rtdb) try { await rtdb.ref(`tavimsa/users/${safeRtdbKey(u.username)}`).set(JSON.parse(JSON.stringify(u))); } catch (e) { showToast(formatFirebaseErrorHelp(e), 'error'); } }
-      async function deleteUserFromCloud(un) { saveUsers(true); if (rtdb) try { await rtdb.ref(`tavimsa/users/${safeRtdbKey(un)}`).remove(); } catch (e) { showToast(formatFirebaseErrorHelp(e), 'error'); } }
+      async function syncUserToCloud(user) {
+        if (currentUser?.profileRole !== 'admin' || !isCloudConnected) throw new Error('Se requiere una sesión de administrador activa.');
+        await rtdb.ref('tavimsa').update({
+          [`users/${user.uid}`]: {
+            nombre: user.nombre,
+            rol: user.role === 'admin' ? 'admin' : 'operador',
+            activo: user.active === true,
+            empresaId: 'tavimsa'
+          },
+          [`permissions/${user.uid}`]: {
+            username: user.username,
+            legacyRole: user.role,
+            permissions: permissionsForDatabase(user.permissions)
+          }
+        });
+        if (user.uid === currentUser.uid) {
+          currentUser.nombre = user.nombre;
+          currentUser.role = user.role;
+          currentUser.permissions = clonePerms(user.permissions);
+          renderNavTabs();
+          if (!canAccessTab(currentUser, activeTab)) setActiveTab(getDefaultTabForUser(currentUser));
+        }
+        await refreshAdminUsers();
+      }
+      async function deleteUserFromCloud(uid) {
+        if (currentUser?.profileRole !== 'admin' || !isCloudConnected) throw new Error('Se requiere una sesión de administrador activa.');
+        const target = users.find(user => user.uid === uid);
+        if (!target || uid === currentUser.uid) throw new Error('No puedes desactivar esa cuenta.');
+        if (target.role === 'admin' && target.active && users.filter(user => user.active && user.role === 'admin').length <= 1) {
+          throw new Error('No se puede desactivar al último administrador activo.');
+        }
+        await rtdb.ref(`tavimsa/users/${uid}/activo`).set(false);
+        await refreshAdminUsers();
+      }
+      async function createUserInCloud({ username, nombre, role, permissions, password }) {
+        if (currentUser?.profileRole !== 'admin' || !isCloudConnected) throw new Error('Se requiere una sesión de administrador activa.');
+        if (!/^[a-z0-9._-]{3,64}$/.test(username) || !nombre || nombre.length > 120 || password.length < 6 || password.length > 128) {
+          throw new Error('Revisa el usuario, el nombre y la contraseña.');
+        }
+        let secondaryApp = null;
+        let createdUser = null;
+        try {
+          secondaryApp = firebase.apps.find(app => app.name === 'SecondaryApp')
+            || firebase.initializeApp(FIREBASE_CONFIG, 'SecondaryApp');
+          const result = await secondaryApp.auth().createUserWithEmailAndPassword(`${username}@empresa.local`, password);
+          createdUser = result.user;
+          await rtdb.ref('tavimsa').update({
+            [`users/${createdUser.uid}`]: {
+              nombre,
+              rol: role === 'admin' ? 'admin' : 'operador',
+              activo: true,
+              empresaId: 'tavimsa'
+            },
+            [`permissions/${createdUser.uid}`]: {
+              username,
+              legacyRole: role,
+              permissions: permissionsForDatabase(permissions)
+            }
+          });
+        } catch (error) {
+          if (createdUser) {
+            try {
+              await Promise.all([
+                rtdb.ref(`tavimsa/users/${createdUser.uid}`).remove(),
+                rtdb.ref(`tavimsa/permissions/${createdUser.uid}`).remove()
+              ]);
+            } catch (cleanupError) {
+              console.error('No se pudo limpiar el perfil parcial del usuario.', cleanupError);
+            }
+            try { await createdUser.delete(); }
+            catch (cleanupError) { console.error('No se pudo revertir la cuenta de Authentication.', cleanupError); }
+          }
+          throw error;
+        } finally {
+          if (secondaryApp) {
+            try { await secondaryApp.auth().signOut(); }
+            finally { await secondaryApp.delete(); }
+          }
+        }
+        await refreshAdminUsers();
+      }
 
       function reloadFromStorage() {
         if (isCloudConnected) return;
         try {
-          const u = localStorage.getItem(STORAGE_KEYS.USERS); if (u) users = JSON.parse(u);
           const m = localStorage.getItem(STORAGE_KEYS.MOTORS); if (m) motors = JSON.parse(m).map(normalizeMotor).filter(Boolean);
         } catch (e) {}
         renderActiveView();
         if (printStudio.isOpen) renderPrintStudio();
       }
       if (syncChannel) syncChannel.onmessage = () => reloadFromStorage();
-      window.addEventListener('storage', (e) => { if (!isCloudConnected && (e.key === STORAGE_KEYS.MOTORS || e.key === STORAGE_KEYS.USERS)) reloadFromStorage(); });
+      window.addEventListener('storage', (e) => { if (!isCloudConnected && e.key === STORAGE_KEYS.MOTORS) reloadFromStorage(); });
 
       /* ------------------------------------------------------------------- */
       /* AUTH & NAVIGATION                                                   */
       /* ------------------------------------------------------------------- */
       function canAccessTab(user, tabId) { return Boolean(user && getUserPermissions(user).tabs.includes(tabId)); }
       function getDefaultTabForUser(user) { return getUserPermissions(user).tabs[0] || 'tv'; }
-      function restoreSession() {
-        try {
-          if (sessionStorage.getItem(STORAGE_KEYS.TAB_SESSION) !== '1') return false;
-          const raw = localStorage.getItem(STORAGE_KEYS.SESSION);
-          if (!raw) return false;
-          const sess = JSON.parse(raw);
-          if (sess.activeTab !== 'tv' && (!sess.lastActivity || Date.now() - Number(sess.lastActivity) > SESSION_TIMEOUT_MS)) {
-            localStorage.removeItem(STORAGE_KEYS.SESSION);
-            return false;
-          }
-          restoredActiveTab = sess.activeTab || null;
-          const found = users.find(u => u.username === sess.username);
-          if (found) { currentUser = found; return true; }
-        } catch (e) {}
-        return false;
-      }
 
       function enterApp() {
         sessionStorage.setItem(STORAGE_KEYS.TAB_SESSION, '1');
@@ -1125,9 +1236,7 @@
         document.getElementById('user-badge-name').textContent = currentUser.nombre || currentUser.username;
         document.getElementById('user-badge-role').textContent = (ROLE_TEMPLATES[currentUser.role] || { label: currentUser.role }).label;
         renderNavTabs();
-        const tabToRestore = restoredActiveTab && canAccessTab(currentUser, restoredActiveTab) ? restoredActiveTab : getDefaultTabForUser(currentUser);
-        restoredActiveTab = null;
-        setActiveTab(tabToRestore);
+        setActiveTab(getDefaultTabForUser(currentUser));
         startTVClock();
         startSessionTimeout();
       }
@@ -1166,6 +1275,12 @@
         exitTVFullscreen();
         if (inactivityTimer) clearTimeout(inactivityTimer);
         inactivityTimer = null;
+        try {
+          if (firebaseAuth) await firebaseAuth.signOut();
+        } catch (err) {
+          showToast(`No se pudo cerrar la sesión: ${formatFirebaseErrorHelp(err)}`, 'error');
+          return;
+        }
         currentUser = null; activeTab = null; scannedMotorId = null;
         localStorage.removeItem(STORAGE_KEYS.SESSION);
         sessionStorage.removeItem(STORAGE_KEYS.TAB_SESSION);
@@ -1847,13 +1962,13 @@
         tbody.innerHTML = users.map(u => {
           const rm = ROLE_TEMPLATES[u.role] || ROLE_TEMPLATES.custom, isSelf = u.username === currentUser.username;
           return `<tr class="hover:bg-[#161b22]/70 transition">
-            <td class="py-3 px-4 font-mono font-bold text-white whitespace-nowrap">${esc(u.username)} ${isSelf ? `<span class="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Tú</span>` : ''}</td>
+            <td class="py-3 px-4 font-mono font-bold text-white whitespace-nowrap">${esc(u.username)} ${isSelf ? `<span class="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Tú</span>` : ''} <span class="ml-1 text-[10px] px-2 py-0.5 rounded-full ${u.active ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-500/20 text-slate-400'}">${u.active ? 'Activo' : 'Desactivado'}</span></td>
             <td class="py-3 px-4 text-slate-200 whitespace-nowrap">${esc(u.nombre || u.username)}</td>
             <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${rm.badge}">${esc(rm.label)}</span><div class="text-[11px] text-slate-400 mt-1">${esc(summarizePermissions(u))}</div></td>
             <td class="py-3 px-4 text-right whitespace-nowrap"><div class="inline-flex gap-1.5">
               <button type="button" data-user-perms="${esc(u.username)}" class="px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-xs font-semibold">Permisos</button>
-              <button type="button" data-user-pass="${esc(u.username)}" class="px-3 py-1.5 rounded-lg bg-[#161b22] hover:bg-slate-700 border border-[#262f3d] text-xs font-semibold">Contraseña</button>
-              <button type="button" data-user-del="${esc(u.username)}" class="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-semibold">Eliminar</button>
+              ${isSelf ? `<button type="button" data-user-pass="${esc(u.username)}" class="px-3 py-1.5 rounded-lg bg-[#161b22] hover:bg-slate-700 border border-[#262f3d] text-xs font-semibold">Cambiar contraseña</button>` : ''}
+              <button type="button" data-user-del="${esc(u.username)}" class="px-3 py-1.5 rounded-lg ${u.active ? 'bg-red-500/10 hover:bg-red-600 text-red-300 border-red-500/30' : 'bg-emerald-500/10 hover:bg-emerald-600 text-emerald-300 border-emerald-500/30'} hover:text-white border text-xs font-semibold">${u.active ? 'Desactivar' : 'Reactivar'}</button>
             </div></td>
           </tr>`;
         }).join('');
@@ -1873,8 +1988,16 @@
           const tgt = b.dataset.userDel;
           if (tgt === currentUser.username) { showToast('No puedes eliminar tu propio usuario.', 'warning'); return; }
           const tu = users.find(u => u.username === tgt);
-          if (tu?.role === 'admin' && users.filter(u => u.role === 'admin').length <= 1) { showToast('No se puede eliminar al último Administrador.', 'warning'); return; }
-          openConfirmModal('Eliminar Usuario', `¿Confirmas eliminar a "${tgt}"?`, async () => { users = users.filter(u => u.username !== tgt); await deleteUserFromCloud(tgt); renderUsersModule(); showToast(`Usuario "${tgt}" eliminado.`, 'info'); });
+          if (!tu) return;
+          if (tu.active && tu.role === 'admin' && users.filter(u => u.active && u.role === 'admin').length <= 1) { showToast('No se puede desactivar al último Administrador activo.', 'warning'); return; }
+          const activate = !tu.active;
+          openConfirmModal(activate ? 'Reactivar Usuario' : 'Desactivar Usuario', `¿Confirmas ${activate ? 'reactivar' : 'desactivar'} a "${tgt}"?`, async () => {
+            if (activate) await rtdb.ref(`tavimsa/users/${tu.uid}/activo`).set(true);
+            else await deleteUserFromCloud(tu.uid);
+            await refreshAdminUsers();
+            renderUsersModule();
+            showToast(`Usuario "${tgt}" ${activate ? 'reactivado' : 'desactivado'}.`, 'info');
+          });
         }));
       }
 
@@ -2076,11 +2199,20 @@
           e.preventDefault();
           const un = document.getElementById('login-username').value.trim().toLowerCase(), pw = document.getElementById('login-password').value, err = document.getElementById('login-error');
           err.classList.add('hidden');
-          const hashed = await hashPassword(pw);
-          const found = users.find(u => u.username.toLowerCase() === un && u.passwordHash === hashed);
-          if (!found) { err.textContent = 'Usuario o contraseña incorrectos.'; err.classList.remove('hidden'); return; }
-          sessionStorage.setItem(STORAGE_KEYS.TAB_SESSION, '1');
-          currentUser = found; localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({ username: found.username, activeTab: getDefaultTabForUser(found), lastActivity: Date.now() })); enterApp();
+          if (!firebaseAuth) {
+            err.textContent = 'Firebase Authentication aún no está disponible. Intenta de nuevo en unos segundos.';
+            err.classList.remove('hidden');
+            return;
+          }
+          const email = un.includes('@') ? un : `${un}@empresa.local`;
+          try {
+            await firebaseAuth.signInWithEmailAndPassword(email, pw);
+          } catch (authError) {
+            err.textContent = authError.code === 'auth/invalid-credential' || authError.code === 'auth/user-not-found' || authError.code === 'auth/wrong-password'
+              ? 'Usuario o contraseña incorrectos.'
+              : formatFirebaseErrorHelp(authError);
+            err.classList.remove('hidden');
+          }
         });
 
         document.getElementById('btn-logout').addEventListener('click', logout);
@@ -2145,8 +2277,12 @@
           if (users.some(u => u.username.toLowerCase() === username)) { showToast(`El usuario "${username}" ya existe.`, 'error'); return; }
           const perms = readPermissionBuilder(document.getElementById('new-user-perms-box'), 'newp');
           if (!perms.tabs.length) { showToast('Selecciona al menos una pantalla visible para el usuario.', 'warning'); return; }
-          const uo = { username, nombre, role, permissions: perms, passwordHash: await hashPassword(pw), createdAt: toISODate(new Date()) };
-          users.push(uo); await syncUserToCloud(uo);
+          try {
+            await createUserInCloud({ username, nombre, role, permissions: perms, password: pw });
+          } catch (error) {
+            showToast(formatFirebaseErrorHelp(error), 'error');
+            return;
+          }
           e.target.reset();
           renderPermissionBuilder(document.getElementById('new-user-perms-box'), ROLE_TEMPLATES[document.getElementById('new-user-role').value].permissions, 'newp');
           renderUsersModule(); showToast(`Usuario "${username}" creado con sus permisos.`, 'success');
@@ -2163,10 +2299,16 @@
           const target = users.find(u => u.username === editingPermsUsername); if (!target) return;
           const perms = readPermissionBuilder(document.getElementById('edit-perms-box'), 'editp');
           if (!perms.tabs.length) { showToast('El usuario debe tener al menos una pantalla visible.', 'warning'); return; }
+          const nextRole = document.getElementById('edit-perms-role').value;
+          if (target.uid === currentUser.uid && nextRole !== 'admin') { showToast('No puedes quitarte el rol de administrador.', 'warning'); return; }
+          if (target.active && target.role === 'admin' && nextRole !== 'admin' && users.filter(u => u.active && u.role === 'admin').length <= 1) {
+            showToast('No se puede quitar el rol del último administrador activo.', 'warning'); return;
+          }
           target.nombre = document.getElementById('edit-perms-name').value.trim() || target.nombre;
-          target.role = document.getElementById('edit-perms-role').value;
+          target.role = nextRole;
           target.permissions = perms;
-          await syncUserToCloud(target);
+          try { await syncUserToCloud(target); }
+          catch (error) { showToast(formatFirebaseErrorHelp(error), 'error'); return; }
           closeEditPerms(); renderUsersModule(); showToast(`Permisos actualizados para "${target.username}".`, 'success');
         });
 
@@ -2207,18 +2349,26 @@
         document.getElementById('change-password-form').addEventListener('submit', async (e) => {
           e.preventDefault();
           const t = users.find(u => u.username === passwordChangeTargetUsername);
-          if (t) { t.passwordHash = await hashPassword(document.getElementById('pass-modal-new').value); await syncUserToCloud(t); showToast(`Contraseña actualizada para "${t.username}".`, 'success'); }
+          if (t && t.uid === currentUser.uid) {
+            try {
+              await firebaseAuth.currentUser.updatePassword(document.getElementById('pass-modal-new').value);
+              showToast('Tu contraseña se actualizó.', 'success');
+            } catch (error) {
+              showToast(error.code === 'auth/requires-recent-login'
+                ? 'Vuelve a iniciar sesión para cambiar la contraseña y luego inténtalo de nuevo.'
+                : formatFirebaseErrorHelp(error), 'error');
+              return;
+            }
+          }
           cpm();
         });
       }
 
       async function init() {
-        await seedUsersIfEmpty();
-        migrateLegacyRolePermissions();
-        seedMotorsIfEmpty();
-        await persistCompletedRepairs();
+        localStorage.removeItem('tavimsa_users_v2');
+        localStorage.removeItem(STORAGE_KEYS.SESSION);
+        sessionStorage.removeItem(STORAGE_KEYS.TAB_SESSION);
         wireEvents();
-        if (restoreSession()) enterApp();
         connectFirebaseRealtime();
       }
 
