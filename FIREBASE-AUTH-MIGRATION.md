@@ -1,7 +1,7 @@
 # Migración de TAVIMSA a Firebase Authentication
 
 El código de la aplicación y las reglas están preparados para el proyecto
-`monitoreo-de-produccion-18350`. Este procedimiento no cambia motores ni fotos.
+`produccion-1e4d5`. Este procedimiento no cambia motores ni fotos.
 No publiques las reglas cerradas hasta que exista al menos un perfil admin con
 el UID correcto en `/tavimsa/users`.
 
@@ -19,7 +19,7 @@ proyecto y Google Cloud CLI:
 ```sh
 npm --prefix tools/migrate-users install
 gcloud auth application-default login
-gcloud config set project monitoreo-de-produccion-18350
+gcloud config set project produccion-1e4d5
 npm --prefix tools/migrate-users run migrate
 ```
 

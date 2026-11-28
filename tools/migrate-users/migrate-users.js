@@ -7,8 +7,8 @@ const { applicationDefault, initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getDatabase } = require("firebase-admin/database");
 
-const PROJECT_ID = "monitoreo-de-produccion-18350";
-const DATABASE_URL = "https://monitoreo-de-produccion-18350-default-rtdb.firebaseio.com";
+const PROJECT_ID = "produccion-1e4d5";
+const DATABASE_URL = "https://produccion-1e4d5-default-rtdb.firebaseio.com";
 const COMPANY_ROOT = "tavimsa";
 const apply = process.argv.includes("--apply");
 const backupArgument = process.argv.find(argument => argument.startsWith("--backup="));
